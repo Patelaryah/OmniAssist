@@ -1,39 +1,38 @@
-# OmniAssist .NET Multi-Role Solution
+# OmniAssist .NET Enterprise Multi-Role Solution
 
-Real-time, undetectable HUD prompter, meeting voice loopback capture, and supervisory whisper coaching system compatible with **Visual Studio 2019** (.NET 5.0 / .NET Core 3.1) and **Visual Studio 2022** (.NET 8/9).
+Real-time, undetectable HUD prompter, live desktop screen mirror, meeting voice loopback capture, and supervisory whisper coaching system built for **Visual Studio 2019 & 2022** (.NET Framework 4.8).
 
-## Prerequisites
-1. **Operating System**: Windows 10 Version 2004 (Build 19041+) or Windows 11 (required for `WDA_EXCLUDEFROMCAPTURE`).
-2. **Visual Studio**: **Visual Studio 2019** (v16.8+) or **Visual Studio 2022**.
-   - Workloads needed: *.NET desktop development* and *ASP.NET and web development*.
-   - Target Framework: `net5.0` / `net5.0-windows` (supported natively in VS 2019).
+## Complete Solution Applications
+
+### 1. `OmniAssist.Server` (Port 5000)
+- Self-hosted SignalR relay bridge connecting all roles.
+- Broadcasts screen frames, speech transcripts, whispers, and audit trails.
+
+### 2. `OmniAssist.Client` (The Presenter / User HUD)
+- Floating transparent teleprompter HUD.
+- **`WDA_EXCLUDEFROMCAPTURE`**: Invisible when sharing screen on Google Meet, Zoom, or AnyDesk.
+- **`WS_EX_TOOLWINDOW`**: Hidden from Windows Taskbar and Alt+Tab switcher.
+- **WASAPI Audio Loopback**: Intercepts meeting speaker output without microphone feedback.
+- Strictly **Read-Only**: No typing box; prompts appear automatically so the presenter stays focused.
+
+### 3. `OmniAssist.CompanyMember` (The Supervisor Coaching GUI)
+- **Live Desktop Screen Mirror**: Displays the presenter's screen in real-time (~20KB/frame at 3 FPS).
+- **Meeting Voice Dialogue Feed**: Displays live transcribed customer questions from Google Meet.
+- **Tactical Presets & Custom Whispers**: 1-click coaching chips (`+ Highlight SOC2`, `+ 15% Annual Discount`, `+ EU Data Residency`) and priority dispatching (`Normal`, `Highlight`, `Urgent`).
+
+### 4. `OmniAssist.Admin` (Enterprise Governance & Audit Hub GUI)
+- **Live Session Management**: Real-time view of active calls with 1-click **Force Terminate Session**.
+- **Global Emergency Broadcast**: Instantly beam compliance alerts to all agent HUDs simultaneously.
+- **Immutable Audit Trail Ledger**: Timestamped log of role logins, whispers sent, and security verifications.
 
 ---
 
-## How to Run
+## How to Run in Visual Studio 2019
 
-### Step 1: Start the Relay Server
-```powershell
-cd OmniAssist.Server
-dotnet run
-```
-The server will start listening on `http://localhost:5000` (SignalR endpoint: `/assistsocket`).
-
-### Step 2: Start the User Client (Invisible HUD)
-```powershell
-cd ../OmniAssist.Client
-dotnet run
-```
-- The HUD will appear at the top-right of your screen.
-- It will automatically set `WDA_EXCLUDEFROMCAPTURE` so any screen share on Google Meet or AnyDesk will NOT capture the HUD.
-- It starts capturing loopback meeting audio and streaming it to the server.
-- The UI is read-only (no input field).
-
-### Step 3: Start the Company Member Supervisor Console
-```powershell
-cd ../OmniAssist.CompanyMember
-dotnet run
-```
-- Monitors the active session.
-- Automatically receives meeting voice transcribed from Google Meet.
-- Allows typing whispers or sending 1-click tactical advice to the user's HUD.
+1. Open `dotnet-project\OmniAssist.sln`.
+2. Press `Ctrl + Shift + B` to build all projects.
+3. In Solution Explorer, right-click to launch:
+   - **`OmniAssist.Server`** ➔ Start new instance
+   - **`OmniAssist.Client`** ➔ Start new instance (launches the floating stealth HUD)
+   - **`OmniAssist.CompanyMember`** ➔ Start new instance (launches the supervisor GUI with screen mirror)
+   - **`OmniAssist.Admin`** ➔ Start new instance (launches the governance & audit hub)

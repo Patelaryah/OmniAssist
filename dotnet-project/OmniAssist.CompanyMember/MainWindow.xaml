@@ -1,0 +1,213 @@
+<Window x:Class="OmniAssist.CompanyMember.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="OmniAssist • Company Member Supervisor Console"
+        Height="720" Width="1180"
+        MinHeight="600" MinWidth="900"
+        Background="#0B0F19"
+        WindowStartupLocation="CenterScreen"
+        Loaded="Window_Loaded">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/> <!-- Header -->
+            <RowDefinition Height="*"/>    <!-- Main Body: Screen Stream + Coaching Feed -->
+            <RowDefinition Height="Auto"/> <!-- Bottom Status Bar -->
+        </Grid.RowDefinitions>
+
+        <!-- 1. Header Bar -->
+        <Border Grid.Row="0" Background="#0F172A" BorderBrush="#1E293B" BorderThickness="0,0,0,1" Padding="16,12">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                    <Border Width="34" Height="34" CornerRadius="8" Background="#1E3A8A" Margin="0,0,12,0" VerticalAlignment="Center">
+                        <TextBlock Text="CO" FontWeight="Bold" Foreground="#60A5FA" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="OmniAssist Supervisor Workspace" FontWeight="Bold" Foreground="#F8FAFC" FontSize="15"/>
+                            <Border Background="#10B981" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="COMPANY MEMBER" Foreground="#022C22" FontSize="9" FontWeight="Bold"/>
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="Real-time screen observation, meeting speech listening, and undetectable teleprompter coaching" Foreground="#94A3B8" FontSize="11" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <!-- Session target -->
+                    <Border Background="#1E293B" CornerRadius="8" Padding="10,6" Margin="0,0,10,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Target Agent: " Foreground="#64748B" FontSize="11"/>
+                            <TextBlock Text="Alex Vance (Google Meet)" FontWeight="SemiBold" Foreground="#38BDF8" FontSize="11"/>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Connection indicator -->
+                    <Border Background="#132E27" BorderBrush="#059669" BorderThickness="1" CornerRadius="8" Padding="10,6">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#10B981" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="StatusText" Text="Connected to Relay (port 5000)" Foreground="#34D399" FontSize="11" FontWeight="Medium"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 2. Main Work Area (2 Columns) -->
+        <Grid Grid.Row="1" Margin="14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="6*"/> <!-- Left: Live Screen Stream (60%) -->
+                <ColumnDefinition Width="10"/> <!-- Splitter / Gap -->
+                <ColumnDefinition Width="4*"/> <!-- Right: Meeting Transcripts & Whisper Box (40%) -->
+            </Grid.ColumnDefinitions>
+
+            <!-- LEFT: Screen Mirror Panel -->
+            <Border Grid.Column="0" Background="#0F172A" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="12" Padding="12">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/> <!-- Panel Title -->
+                        <RowDefinition Height="*"/>    <!-- Video / Frame Viewer -->
+                        <RowDefinition Height="Auto"/> <!-- Video Footer -->
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                            <TextBlock Text="🖥️ Live Desktop Screen Mirror" FontWeight="Bold" Foreground="#F1F5F9" FontSize="13"/>
+                            <Border Background="#1E293B" CornerRadius="4" Padding="6,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="WDA STEALTH FILTERED" Foreground="#34D399" FontSize="9" FontWeight="Bold"/>
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="Prompter HUD is invisible in this capture" Foreground="#64748B" FontSize="10" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    </DockPanel>
+
+                    <!-- Video Container -->
+                    <Border Grid.Row="1" Background="#020617" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
+                        <Grid>
+                            <!-- Live Image Stream -->
+                            <Image x:Name="ScreenMirrorImage" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+
+                            <!-- Empty Placeholder when no stream -->
+                            <StackPanel x:Name="NoStreamPlaceholder" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <TextBlock Text="📡" FontSize="36" HorizontalAlignment="Center" Margin="0,0,0,8"/>
+                                <TextBlock Text="Receiving Agent Desktop Screen..." FontWeight="SemiBold" Foreground="#94A3B8" FontSize="14" HorizontalAlignment="Center"/>
+                                <TextBlock Text="Start screen share on the agent client to mirror here" Foreground="#64748B" FontSize="11" HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- Video Stream Stats -->
+                    <DockPanel Grid.Row="2" Margin="0,8,0,0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                            <TextBlock Text="Stream: " Foreground="#64748B" FontSize="11"/>
+                            <TextBlock x:Name="StreamStatsText" Text="Active • ~22 KB/frame • 3 FPS" Foreground="#38BDF8" FontSize="11" FontWeight="Medium"/>
+                        </StackPanel>
+                        <TextBlock Text="Latency: &lt; 45ms" Foreground="#64748B" FontSize="11" DockPanel.Dock="Right" HorizontalAlignment="Right"/>
+                    </DockPanel>
+                </Grid>
+            </Border>
+
+            <!-- RIGHT: Meeting Dialogue & Whisper Prompter -->
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="5*"/> <!-- Meeting Speech Transcripts -->
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="5*"/> <!-- Whisper Dispatcher -->
+                </Grid.RowDefinitions>
+
+                <!-- Top: Meeting Dialogue Transcript Feed -->
+                <Border Grid.Row="0" Background="#0F172A" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,0,0,10">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                            <TextBlock Text="🎙️ Meeting Voice Feed (Meet / Zoom)" FontWeight="Bold" Foreground="#F1F5F9" FontSize="12"/>
+                            <TextBlock Text="WASAPI Loopback" Foreground="#64748B" FontSize="10" DockPanel.Dock="Right" HorizontalAlignment="Right"/>
+                        </DockPanel>
+
+                        <!-- Transcript bubbles list -->
+                        <ScrollViewer Grid.Row="1" x:Name="TranscriptScrollViewer" VerticalScrollBarVisibility="Auto">
+                            <ItemsControl x:Name="TranscriptList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,0,0,6">
+                                            <StackPanel>
+                                                <DockPanel Margin="0,0,0,2">
+                                                    <TextBlock Text="{Binding SpeakerName}" FontWeight="Bold" Foreground="#FBBF24" FontSize="10.5"/>
+                                                    <TextBlock Text="{Binding Timestamp}" Foreground="#64748B" FontSize="9.5" HorizontalAlignment="Right"/>
+                                                </DockPanel>
+                                                <TextBlock Text="{Binding Text}" Foreground="#E2E8F0" FontSize="11" TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </Grid>
+                </Border>
+
+                <!-- Bottom: Whisper Dispatcher -->
+                <Border Grid.Row="2" Background="#0F172A" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="12" Padding="12">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/> <!-- Title -->
+                            <RowDefinition Height="Auto"/> <!-- Preset Chips -->
+                            <RowDefinition Height="*"/>    <!-- Textbox -->
+                            <RowDefinition Height="Auto"/> <!-- Priority & Send -->
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Grid.Row="0" Text="💬 Whisper Prompt to Agent HUD" FontWeight="Bold" Foreground="#F1F5F9" FontSize="12" Margin="0,0,0,6"/>
+
+                        <!-- Preset Action Buttons -->
+                        <WrapPanel Grid.Row="1" Margin="0,0,0,8">
+                            <Button Content="+ Highlight SOC2" Margin="0,0,4,4" Padding="6,2" Background="#1E293B" Foreground="#93C5FD" BorderThickness="0" Cursor="Hand" Click="PresetSOC2_Click"/>
+                            <Button Content="+ 15% Annual Discount" Margin="0,0,4,4" Padding="6,2" Background="#1E293B" Foreground="#93C5FD" BorderThickness="0" Cursor="Hand" Click="PresetDiscount_Click"/>
+                            <Button Content="+ EU Data Residency" Margin="0,0,4,4" Padding="6,2" Background="#1E293B" Foreground="#93C5FD" BorderThickness="0" Cursor="Hand" Click="PresetEU_Click"/>
+                            <Button Content="+ Ask Timeline" Margin="0,0,4,4" Padding="6,2" Background="#1E293B" Foreground="#93C5FD" BorderThickness="0" Cursor="Hand" Click="PresetTimeline_Click"/>
+                        </WrapPanel>
+
+                        <!-- Textbox input -->
+                        <Border Grid.Row="2" Background="#020617" BorderBrush="#334155" BorderThickness="1" CornerRadius="8" Padding="6" Margin="0,0,0,8">
+                            <TextBox x:Name="WhisperInputBox" Background="Transparent" Foreground="#F8FAFC" BorderThickness="0" 
+                                     TextWrapping="Wrap" AcceptsReturn="True" FontSize="12" 
+                                     PreviewKeyDown="WhisperInputBox_PreviewKeyDown"/>
+                        </Border>
+
+                        <!-- Priority Selector + Send Button -->
+                        <Grid Grid.Row="3">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                                <RadioButton x:Name="RadioNormal" Content="Normal" Foreground="#94A3B8" IsChecked="True" FontSize="11" Margin="0,0,8,0"/>
+                                <RadioButton x:Name="RadioHighlight" Content="Highlight" Foreground="#FBBF24" FontSize="11" Margin="0,0,8,0"/>
+                                <RadioButton x:Name="RadioUrgent" Content="Urgent" Foreground="#F87171" FontSize="11"/>
+                            </StackPanel>
+
+                            <Button Grid.Column="1" Content="Beam to HUD ➔" FontWeight="Bold" Background="#2563EB" Foreground="#FFFFFF" 
+                                    Padding="14,6" BorderThickness="0" Cursor="Hand" Click="SendWhisper_Click">
+                                <Button.Resources>
+                                    <Style TargetType="Border">
+                                        <Setter Property="CornerRadius" Value="6"/>
+                                    </Style>
+                                </Button.Resources>
+                            </Button>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <!-- 3. Bottom Status Bar -->
+        <Border Grid.Row="2" Background="#020617" BorderBrush="#1E293B" BorderThickness="0,1,0,0" Padding="16,6">
+            <DockPanel>
+                <TextBlock Text="OmniAssist Supervisor Coaching Engine • Signals relayed securely over local SignalR bus" Foreground="#64748B" FontSize="10.5"/>
+                <TextBlock x:Name="LastActionText" Text="Ready to coach" Foreground="#94A3B8" FontSize="10.5" DockPanel.Dock="Right" HorizontalAlignment="Right"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>

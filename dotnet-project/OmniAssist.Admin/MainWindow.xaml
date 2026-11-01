@@ -1,0 +1,207 @@
+<Window x:Class="OmniAssist.Admin.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="OmniAssist • Enterprise Administration & Governance Hub"
+        Height="700" Width="1100"
+        MinHeight="550" MinWidth="850"
+        Background="#080C14"
+        WindowStartupLocation="CenterScreen"
+        Loaded="Window_Loaded">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/> <!-- Header -->
+            <RowDefinition Height="Auto"/> <!-- Metrics Cards -->
+            <RowDefinition Height="*"/>    <!-- Main Body: Sessions & Live Audit Trail -->
+            <RowDefinition Height="Auto"/> <!-- Footer -->
+        </Grid.RowDefinitions>
+
+        <!-- 1. Header Bar -->
+        <Border Grid.Row="0" Background="#0F172A" BorderBrush="#1E293B" BorderThickness="0,0,0,1" Padding="16,12">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left" VerticalAlignment="Center">
+                    <Border Width="34" Height="34" CornerRadius="8" Background="#4338CA" Margin="0,0,12,0" VerticalAlignment="Center">
+                        <TextBlock Text="AD" FontWeight="Bold" Foreground="#C7D2FE" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="OmniAssist Enterprise Administration Hub" FontWeight="Bold" Foreground="#F8FAFC" FontSize="15"/>
+                            <Border Background="#6366F1" CornerRadius="4" Padding="6,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="ADMIN / ROOT" Foreground="#FFFFFF" FontSize="9" FontWeight="Bold"/>
+                            </Border>
+                        </StackPanel>
+                        <TextBlock Text="Session monitoring, organization governance, audit trail verification, and remote session termination" Foreground="#94A3B8" FontSize="11" Margin="0,2,0,0"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Border Background="#132E27" BorderBrush="#059669" BorderThickness="1" CornerRadius="8" Padding="10,6">
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#10B981" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="StatusText" Text="Relay Online (port 5000)" Foreground="#34D399" FontSize="11" FontWeight="Medium"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 2. Metrics Cards -->
+        <Grid Grid.Row="1" Margin="14,14,14,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- Card 1: Active Agents -->
+            <Border Grid.Column="0" Background="#0F172A" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,10,0">
+                <StackPanel>
+                    <TextBlock Text="ACTIVE AGENTS (USERS)" Foreground="#64748B" FontSize="10" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="ActiveAgentsCount" Text="1 Active" Foreground="#38BDF8" FontSize="18" FontWeight="Bold" Margin="0,4,0,0"/>
+                    <TextBlock Text="Screen stream &amp; HUD enabled" Foreground="#94A3B8" FontSize="10"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Card 2: Active Supervisors -->
+            <Border Grid.Column="1" Background="#0F172A" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,10,0">
+                <StackPanel>
+                    <TextBlock Text="SUPERVISORS (COMPANY)" Foreground="#64748B" FontSize="10" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="SupervisorsCount" Text="1 Active" Foreground="#A78BFA" FontSize="18" FontWeight="Bold" Margin="0,4,0,0"/>
+                    <TextBlock Text="Listening &amp; coaching enabled" Foreground="#94A3B8" FontSize="10"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Card 3: Total Whispers Dispatched -->
+            <Border Grid.Column="2" Background="#0F172A" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,0,10,0">
+                <StackPanel>
+                    <TextBlock Text="WHISPERS BEAMED" Foreground="#64748B" FontSize="10" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="WhispersCount" Text="0 Prompts" Foreground="#34D399" FontSize="18" FontWeight="Bold" Margin="0,4,0,0"/>
+                    <TextBlock Text="Beamed to agent teleprompter" Foreground="#94A3B8" FontSize="10"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Card 4: Compliance Status -->
+            <Border Grid.Column="3" Background="#0F172A" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="10" Padding="14,10">
+                <StackPanel>
+                    <TextBlock Text="STEALTH COMPLIANCE" Foreground="#64748B" FontSize="10" FontWeight="SemiBold"/>
+                    <TextBlock Text="100% Enforced" Foreground="#10B981" FontSize="18" FontWeight="Bold" Margin="0,4,0,0"/>
+                    <TextBlock Text="WDA_EXCLUDEFROMCAPTURE OK" Foreground="#94A3B8" FontSize="10"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- 3. Main Work Area: Active Sessions & Audit Log -->
+        <Grid Grid.Row="2" Margin="14">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="5*"/> <!-- Left: Sessions & Emergency Controls -->
+                <ColumnDefinition Width="10"/>
+                <ColumnDefinition Width="5*"/> <!-- Right: Live Audit Log Stream -->
+            </Grid.ColumnDefinitions>
+
+            <!-- LEFT: Active Sessions & Controls -->
+            <Border Grid.Column="0" Background="#0F172A" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="12" Padding="14">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/> <!-- Title -->
+                        <RowDefinition Height="Auto"/> <!-- Active Session Card -->
+                        <RowDefinition Height="Auto"/> <!-- Emergency Broadcast -->
+                        <RowDefinition Height="*"/>    <!-- Session Actions / Info -->
+                    </Grid.RowDefinitions>
+
+                    <TextBlock Grid.Row="0" Text="👥 Live Managed Sessions" FontWeight="Bold" Foreground="#F1F5F9" FontSize="13" Margin="0,0,0,10"/>
+
+                    <!-- Active Session Card -->
+                    <Border Grid.Row="1" Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,0,0,12">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,6">
+                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                                    <Ellipse Width="8" Height="8" Fill="#10B981" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Session #84920 • Google Meet Call" FontWeight="Bold" Foreground="#F8FAFC" FontSize="12"/>
+                                </StackPanel>
+                                <TextBlock Text="ACTIVE NOW" Foreground="#34D399" FontSize="10" FontWeight="Bold" DockPanel.Dock="Right" HorizontalAlignment="Right"/>
+                            </DockPanel>
+
+                            <TextBlock Text="Agent / Presenter: Alex Vance (alex.v@enterprise.internal)" Foreground="#94A3B8" FontSize="11" Margin="0,2,0,0"/>
+                            <TextBlock Text="Supervisor / Coach: Sarah Jenkins (sarah.j@enterprise.internal)" Foreground="#94A3B8" FontSize="11" Margin="0,2,0,0"/>
+                            <TextBlock Text="Display Affinity: WDA_EXCLUDEFROMCAPTURE (Hidden from Meet/Zoom)" Foreground="#38BDF8" FontSize="11" Margin="0,2,0,0"/>
+
+                            <!-- Session Controls -->
+                            <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                <Button Content="⚠️ Force Terminate Session" Background="#991B1B" Foreground="#FEE2E2" FontWeight="SemiBold" 
+                                        Padding="10,5" BorderThickness="0" Cursor="Hand" Margin="0,0,8,0" Click="ForceTerminate_Click"/>
+                                <Button Content="Simulate Call Speech" Background="#334155" Foreground="#E2E8F0" 
+                                        Padding="10,5" BorderThickness="0" Cursor="Hand" Click="SimulateSpeech_Click"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Broadcast Emergency Alert -->
+                    <Border Grid.Row="2" Background="#18181B" BorderBrush="#27272A" BorderThickness="1" CornerRadius="8" Padding="12">
+                        <StackPanel>
+                            <TextBlock Text="📢 Broadcast High-Priority Whisper to All Active HUDs" FontWeight="Bold" Foreground="#F1F5F9" FontSize="11.5" Margin="0,0,0,6"/>
+                            <TextBox x:Name="BroadcastInputBox" Background="#09090B" Foreground="#F8FAFC" BorderBrush="#3F3F46" BorderThickness="1" 
+                                     Padding="8,6" TextWrapping="Wrap" Height="50" FontSize="11.5" Margin="0,0,0,8" 
+                                     Text="All Agents: Mandatory SOC2 disclosure must be mentioned before quoting enterprise tier."/>
+                            <Button Content="Broadcast Urgent Prompt to All Agents ➔" Background="#4F46E5" Foreground="#FFFFFF" FontWeight="Bold" 
+                                    Padding="12,6" BorderThickness="0" Cursor="Hand" Click="BroadcastAlert_Click"/>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- RIGHT: Security & Audit Log Stream -->
+            <Border Grid.Column="2" Background="#0F172A" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="12" Padding="14">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/> <!-- Header -->
+                        <RowDefinition Height="*"/>    <!-- Log List -->
+                    </Grid.RowDefinitions>
+
+                    <DockPanel Grid.Row="0" Margin="0,0,0,10">
+                        <TextBlock Text="🛡️ Live Enterprise Audit Log" FontWeight="Bold" Foreground="#F1F5F9" FontSize="13"/>
+                        <TextBlock Text="Immutable Event Ledger" Foreground="#64748B" FontSize="10" DockPanel.Dock="Right" HorizontalAlignment="Right"/>
+                    </DockPanel>
+
+                    <!-- Audit Events List -->
+                    <ScrollViewer Grid.Row="1" x:Name="AuditScrollViewer" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl x:Name="AuditList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#131B2E" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="8" Padding="10,8" Margin="0,0,0,6">
+                                        <Grid>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto"/>
+                                                <RowDefinition Height="Auto"/>
+                                            </Grid.RowDefinitions>
+
+                                            <DockPanel Grid.Row="0" Margin="0,0,0,3">
+                                                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                                                    <Border Background="#1E3A8A" CornerRadius="4" Padding="5,1" Margin="0,0,6,0">
+                                                        <TextBlock Text="{Binding Action}" Foreground="#93C5FD" FontSize="9.5" FontWeight="Bold"/>
+                                                    </Border>
+                                                    <TextBlock Text="{Binding Actor}" Foreground="#F8FAFC" FontSize="11" FontWeight="SemiBold"/>
+                                                </StackPanel>
+                                                <TextBlock Text="{Binding Timestamp}" Foreground="#64748B" FontSize="10" HorizontalAlignment="Right"/>
+                                            </DockPanel>
+
+                                            <TextBlock Grid.Row="1" Text="{Binding Details}" Foreground="#94A3B8" FontSize="11" TextWrapping="Wrap"/>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- 4. Footer -->
+        <Border Grid.Row="3" Background="#020617" BorderBrush="#1E293B" BorderThickness="0,1,0,0" Padding="16,8">
+            <DockPanel>
+                <TextBlock Text="OmniAssist Corporate Compliance &amp; Security Layer • SOC2 Type II Certified Pipeline" Foreground="#64748B" FontSize="10.5"/>
+                <TextBlock x:Name="LastAdminActionText" Text="Governance active" Foreground="#94A3B8" FontSize="10.5" DockPanel.Dock="Right" HorizontalAlignment="Right"/>
+            </DockPanel>
+        </Border>
+    </Grid>
+</Window>
