@@ -1,0 +1,6 @@
+{
+  "name": "OmniAssist - Real-Time Screen & Voice Assist Workspace",
+  "description": "Multi-role workspace for real-time meeting voice transcription, live screen sharing, unobtrusive HUD teleprompter for agents, and supervisory coaching controls.",
+  "requestFramePermissions": ["display-capture", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,97 @@
+<Window x:Class="OmniAssist.Client.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="OmniAssist Ghost Prompter HUD"
+        Height="460" Width="380"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        Background="Transparent"
+        Topmost="True"
+        ShowInTaskbar="False"
+        ResizeMode="NoResize"
+        Loaded="Window_Loaded">
+
+    <!-- Root Container with Rounded Corners & Deep Drop Shadow -->
+    <Border x:Name="RootBorder" CornerRadius="16" Background="#F2090D16" BorderBrush="#334155" BorderThickness="1.5" Margin="8">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="25" ShadowDepth="4" Opacity="0.75" Color="#000000"/>
+        </Border.Effect>
+
+        <Grid Margin="12">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/> <!-- Title & Controls -->
+                <RowDefinition Height="Auto"/> <!-- Status Strip -->
+                <RowDefinition Height="*"/>    <!-- Whispers Stream (Read-Only) -->
+                <RowDefinition Height="Auto"/> <!-- Transparency & Stream Status -->
+            </Grid.RowDefinitions>
+
+            <!-- 1. Header (Draggable) -->
+            <DockPanel Grid.Row="0" Margin="0,0,0,10" MouseLeftButtonDown="Header_MouseLeftButtonDown" Cursor="SizeAll">
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                    <Ellipse Width="8" Height="8" Fill="#10B981" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="OMNIASSIST HUD" FontWeight="Bold" Foreground="#FFFFFF" FontSize="12" VerticalAlignment="Center"/>
+                    <Border Background="#203B82F6" CornerRadius="4" Padding="5,1" Margin="8,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="READ-ONLY" Foreground="#93C5FD" FontSize="9" FontWeight="SemiBold"/>
+                    </Border>
+                </StackPanel>
+
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right">
+                    <TextBlock Text="WDA: EXCLUDE ACTIVE" Foreground="#34D399" FontSize="10" FontFamily="Consolas" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <!-- Close button -->
+                    <Button Content="✕" Width="20" Height="20" Background="#1E293B" Foreground="#94A3B8" BorderThickness="0" Cursor="Hand" Click="CloseButton_Click"/>
+                </StackPanel>
+            </DockPanel>
+
+            <!-- 2. Notice: User cannot write, only read incoming coaching cues -->
+            <Border Grid.Row="1" Background="#111C38" BorderBrush="#1D4ED8" BorderThickness="1" CornerRadius="8" Padding="8,6" Margin="0,0,0,10">
+                <DockPanel>
+                    <TextBlock Text="🔒" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="Read-Only Teleprompter • Prompts from Company Member appear below automatically" 
+                               Foreground="#93C5FD" FontSize="10.5" TextWrapping="Wrap"/>
+                </DockPanel>
+            </Border>
+
+            <!-- 3. Whispers List (ItemsControl, strictly read-only, auto-scroll) -->
+            <ScrollViewer Grid.Row="2" x:Name="WhisperScrollViewer" VerticalScrollBarVisibility="Auto">
+                <ItemsControl x:Name="WhispersList">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="10" Padding="10" Margin="0,0,0,8">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,4">
+                                        <TextBlock Text="{Binding SenderName}" FontWeight="Bold" Foreground="#60A5FA" FontSize="11"/>
+                                        <TextBlock Text="{Binding Timestamp}" Foreground="#94A3B8" FontSize="10" HorizontalAlignment="Right"/>
+                                    </DockPanel>
+                                    <TextBlock Text="{Binding Content}" Foreground="#F8FAFC" FontSize="12" TextWrapping="Wrap" LineHeight="16" FontWeight="Medium"/>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- 4. Bottom Controls: Opacity Slider & Relay Status -->
+            <Border Grid.Row="3" Margin="0,8,0,0" Padding="0,6,0,0" BorderBrush="#1E293B" BorderThickness="0,1,0,0">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Left: Stream indicators -->
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="🎙️ Voice Relay: Active" Foreground="#38BDF8" FontSize="10" Margin="0,0,8,0"/>
+                        <TextBlock Text="🖥️ Screen: Shared" Foreground="#34D399" FontSize="10"/>
+                    </StackPanel>
+
+                    <!-- Right: Ghost Mode Opacity slider -->
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="Opacity:" Foreground="#64748B" FontSize="10" Margin="0,0,4,0"/>
+                        <Slider x:Name="OpacitySlider" Width="70" Minimum="0.2" Maximum="1.0" Value="0.95" 
+                                ValueChanged="OpacitySlider_ValueChanged" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </Grid>
+    </Border>
+</Window>
