@@ -39,15 +39,26 @@ namespace OmniAssist.CompanyMember
                 Console.WriteLine("✔ Connected successfully as Company Member!");
                 Console.WriteLine("✔ Listening for Google Meet / Zoom voice audio...");
                 Console.WriteLine("✔ Type any guidance message below to beam prompt to User prompter HUD.");
+                Console.WriteLine("✔ Type '/type <text>' to inject remote keystrokes directly into user's PC.");
                 Console.WriteLine("✔ Type '/exit' to quit.\n");
                 Console.ResetColor();
 
                 while (true)
                 {
-                    Console.Write("[Whisper to User] > ");
+                    Console.Write("[Whisper / Remote Write] > ");
                     string input = Console.ReadLine();
                     if (string.IsNullOrWhiteSpace(input)) continue;
                     if (input.Equals("/exit", StringComparison.OrdinalIgnoreCase)) break;
+
+                    if (input.StartsWith("/type ", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string remoteText = input.Substring(6);
+                        await hubProxy.Invoke("SendRemoteInput", remoteText, "Active Application");
+                        Console.ForegroundColor = ConsoleColor.Magenta;
+                        Console.WriteLine($"  → [REMOTE WRITE] Injected keystrokes into User PC: \"{remoteText}\"");
+                        Console.ResetColor();
+                        continue;
+                    }
 
                     string priority = "normal";
                     string message = input;

@@ -44,4 +44,37 @@ export interface ActiveSession {
   voiceCaptureActive: boolean;
   whispersCount: number;
   transcriptsCount: number;
+  remoteInputGranted?: boolean;
+  remoteMouseEnabled?: boolean;
+}
+
+export interface RemoteInputEvent {
+  id: string;
+  timestamp: string;
+  senderName: string;
+  type: 'type_text' | 'key_combo' | 'click' | 'mouse_move' | 'mouse_click' | 'mouse_scroll' | 'hotkey';
+  content: string;
+  targetApp: string;
+  x?: number;
+  y?: number;
+  button?: 'left' | 'right' | 'middle';
+}
+
+export interface RecordedSession {
+  id: string;
+  sessionTitle: string;
+  userName: string;
+  userEmail: string;
+  supervisorName: string;
+  meetingPlatform: string;
+  duration: string;
+  recordedAt: string;
+  status: 'recording' | 'completed' | 'archived';
+  fileSize: string;
+  videoPreviewUrl?: string;
+  transcripts: TranscriptSnippet[];
+  whispers: WhisperMessage[];
+  remoteInputs: RemoteInputEvent[];
+  audioMinutes: number;
+  wdaStealthEnforced: boolean;
 }

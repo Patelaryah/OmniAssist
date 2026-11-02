@@ -17,7 +17,9 @@ import {
   Minimize2,
   Bell,
   CheckCircle,
-  HelpCircle
+  HelpCircle,
+  Keyboard,
+  MousePointer
 } from 'lucide-react';
 
 export const UserHudView: React.FC = () => {
@@ -37,7 +39,12 @@ export const UserHudView: React.FC = () => {
     setSoundAlertsEnabled,
     hudCollapsed,
     setHudCollapsed,
-    triggerManualTranscript
+    triggerManualTranscript,
+    remoteInputs,
+    isRecordingSession,
+    isRemoteMouseEnabled,
+    remoteCursorPos,
+    lastRemoteAction
   } = useWorkspace();
 
   const [desktopMode, setDesktopMode] = useState<'meet_call' | 'presentation' | 'clean'>('meet_call');
@@ -161,6 +168,27 @@ export const UserHudView: React.FC = () => {
           </div>
         )}
 
+        {/* Simulated Remote Hardware Cursor when Supervisor Mouse is Enabled */}
+        {isRemoteMouseEnabled && remoteCursorPos && (
+          <div
+            style={{
+              left: `${remoteCursorPos.x}%`,
+              top: `${remoteCursorPos.y}%`,
+              transition: 'left 0.08s ease-out, top 0.08s ease-out'
+            }}
+            className="absolute pointer-events-none z-20 flex items-start gap-1 drop-shadow-2xl"
+          >
+            <div className="relative">
+              <MousePointer className="w-6 h-6 text-emerald-400 fill-emerald-500/80 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]" />
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping absolute -top-1 -left-1" />
+            </div>
+            <div className="px-2 py-0.5 rounded bg-emerald-950/95 border border-emerald-500/80 text-[10px] font-mono text-emerald-200 shadow-xl flex items-center gap-1">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span>Supervisor Mouse: ({Math.round(remoteCursorPos.x)}%, {Math.round(remoteCursorPos.y)}%)</span>
+            </div>
+          </div>
+        )}
+
         {/* ======================================================== */}
         {/* THE GHOST HUD / MINIMAL TELEPROMPTER OVERLAY            */}
         {/* ======================================================== */}
@@ -188,6 +216,12 @@ export const UserHudView: React.FC = () => {
                 <span className="text-[10px] px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-300 font-mono border border-indigo-500/30">
                   READ-ONLY
                 </span>
+                {isRecordingSession && (
+                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 font-mono border border-rose-500/30 flex items-center gap-1">
+                    <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-ping" />
+                    REC
+                  </span>
+                )}
               </div>
 
               {/* HUD Controls */}
@@ -296,6 +330,42 @@ export const UserHudView: React.FC = () => {
                     <strong>Read-Only HUD:</strong> Prompts from Company Member appear below automatically.
                   </span>
                 </div>
+
+                {/* Remote Input Received Notification (Live Write Access) */}
+                {remoteInputs.length > 0 && (
+                  <div className="p-2.5 rounded-xl bg-purple-950/60 border border-purple-500/50 text-xs text-purple-200 shadow-md">
+                    <div className="flex items-center justify-between mb-1.5">
+                      <div className="flex items-center gap-1.5 font-semibold text-purple-300">
+                        <Keyboard className="w-3.5 h-3.5 text-purple-400" />
+                        <span>Remote Keystroke Injected</span>
+                      </div>
+                      <span className="text-[10px] text-purple-400 font-mono">{remoteInputs[0].timestamp}</span>
+                    </div>
+                    <div className="bg-slate-950 px-2 py-1.5 rounded border border-purple-900/60 font-mono text-[11px] text-white break-all">
+                      "{remoteInputs[0].content}"
+                    </div>
+                    <div className="mt-1 flex items-center justify-between text-[10px] text-purple-300/80">
+                      <span>Target: {remoteInputs[0].targetApp}</span>
+                      <span className="text-emerald-400 font-medium">Injected to PC Window ✓</span>
+                    </div>
+                  </div>
+                )}
+
+                {/* Remote Mouse Active Alert */}
+                {isRemoteMouseEnabled && (
+                  <div className="p-2.5 rounded-xl bg-emerald-950/60 border border-emerald-500/50 text-xs text-emerald-200 shadow-md flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <MousePointer className="w-4 h-4 text-emerald-400 animate-pulse" />
+                      <div>
+                        <div className="font-semibold text-emerald-300 text-[11px]">Remote Mouse Control: ACTIVE</div>
+                        <div className="text-[10px] text-emerald-400/80">Supervisor is controlling your mouse &amp; screen</div>
+                      </div>
+                    </div>
+                    <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[9px] border border-emerald-500/30">
+                      LIVE
+                    </span>
+                  </div>
+                )}
 
                 {/* Stream of incoming coach whispers */}
                 <div className="space-y-2">

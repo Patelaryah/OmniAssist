@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
-import { UserRole, WhisperMessage, TranscriptSnippet, AuditLog, ActiveSession } from '../types';
+import { UserRole, WhisperMessage, TranscriptSnippet, AuditLog, ActiveSession, RemoteInputEvent, RecordedSession } from '../types';
 
 interface WorkspaceContextType {
   currentRole: UserRole;
@@ -44,6 +44,28 @@ interface WorkspaceContextType {
   keywordTriggers: string[];
   addKeywordTrigger: (keyword: string) => void;
   removeKeywordTrigger: (keyword: string) => void;
+
+  // Remote Input & Full PC Control (Write & Mouse Permission)
+  isRemoteInputAllowed: boolean;
+  toggleRemoteInputPermission: () => void;
+  isRemoteMouseEnabled: boolean;
+  toggleRemoteMouse: () => void;
+  remoteCursorPos: { x: number; y: number } | null;
+  lastRemoteAction: string;
+  remoteInputs: RemoteInputEvent[];
+  sendRemoteInput: (text: string, type?: 'type_text' | 'key_combo' | 'click' | 'hotkey', targetApp?: string) => void;
+  sendRemoteMouseMove: (normX: number, normY: number) => void;
+  sendRemoteMouseClick: (button: 'left' | 'right' | 'middle', normX?: number, normY?: number) => void;
+  sendRemoteMouseScroll: (deltaY: number) => void;
+  sendRemoteHotkey: (hotkey: string) => void;
+
+  // Session Recording & Governance Vault
+  isRecordingSession: boolean;
+  toggleSessionRecording: () => void;
+  recordingDurationSec: number;
+  recordedSessions: RecordedSession[];
+  saveCurrentSessionRecording: () => void;
+  deleteRecordedSession: (id: string) => void;
 }
 
 const WorkspaceContext = createContext<WorkspaceContextType | undefined>(undefined);
@@ -165,6 +187,83 @@ const INITIAL_LOGS: AuditLog[] = [
   }
 ];
 
+const INITIAL_RECORDED_SESSIONS: RecordedSession[] = [
+  {
+    id: 'rec_84920',
+    sessionTitle: 'Cloud Migration & Security Review with GlobalTech',
+    userName: 'Alex Vance (Enterprise Account Rep)',
+    userEmail: 'alex.vance@company.internal',
+    supervisorName: 'Sarah Jenkins (VP Solutions Engineering)',
+    meetingPlatform: 'Google Meet',
+    duration: '28m 45s',
+    recordedAt: 'Yesterday, 04:30 PM',
+    status: 'completed',
+    fileSize: '48.2 MB',
+    transcripts: INITIAL_TRANSCRIPTS,
+    whispers: INITIAL_WHISPERS,
+    remoteInputs: [
+      {
+        id: 'ri_1',
+        timestamp: '11:21 AM',
+        senderName: 'Sarah Jenkins',
+        type: 'type_text',
+        content: 'https://trust.company.internal/soc2-report-2026.pdf',
+        targetApp: 'Active Window (Browser / CRM)'
+      }
+    ],
+    audioMinutes: 29,
+    wdaStealthEnforced: true,
+  },
+  {
+    id: 'rec_83109',
+    sessionTitle: 'Quarterly Renewal & SLA Negotiation with Acme Corp',
+    userName: 'Alex Vance (Enterprise Account Rep)',
+    userEmail: 'alex.vance@company.internal',
+    supervisorName: 'David Zhang (Director Customer Success)',
+    meetingPlatform: 'Zoom Call',
+    duration: '34m 12s',
+    recordedAt: 'Oct 30, 02:15 PM',
+    status: 'completed',
+    fileSize: '62.7 MB',
+    transcripts: [
+      {
+        id: 't_rec1',
+        speaker: 'client',
+        speakerName: 'Rachel Green (Acme Procurement)',
+        text: 'Can we get 99.99% uptime guarantee backed by financial credits?',
+        timestamp: '02:22 PM',
+        confidence: 0.99,
+        sentiment: 'inquisitive',
+        highlightedKeywords: ['uptime guarantee', 'financial credits']
+      },
+      {
+        id: 't_rec2',
+        speaker: 'agent',
+        speakerName: 'Alex Vance',
+        text: 'Yes Rachel, our Enterprise Tier includes 99.99% SLA with 10% credit tiering.',
+        timestamp: '02:23 PM',
+        confidence: 0.98,
+        sentiment: 'positive',
+        highlightedKeywords: ['99.99% SLA']
+      }
+    ],
+    whispers: [
+      {
+        id: 'w_rec1',
+        senderName: 'David Zhang',
+        senderRole: 'company_member',
+        content: 'Confirm the 99.99% SLA applies across both primary and secondary availability regions.',
+        timestamp: '02:23 PM',
+        priority: 'urgent',
+        readByUser: true
+      }
+    ],
+    remoteInputs: [],
+    audioMinutes: 34,
+    wdaStealthEnforced: true,
+  }
+];
+
 export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentRole, setCurrentRole] = useState<UserRole>('company_member');
   const [activeSession, setActiveSession] = useState<ActiveSession>(INITIAL_SESSION);
@@ -185,6 +284,27 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [hudPosition, setHudPosition] = useState<'top-right' | 'top-left' | 'bottom-right' | 'floating'>('top-right');
   const [soundAlertsEnabled, setSoundAlertsEnabled] = useState<boolean>(true);
   const [hudCollapsed, setHudCollapsed] = useState<boolean>(false);
+
+  // Remote Input & Mouse Control (Supervisor write & mouse permission into User PC)
+  const [isRemoteInputAllowed, setIsRemoteInputAllowed] = useState<boolean>(true);
+  const [isRemoteMouseEnabled, setIsRemoteMouseEnabled] = useState<boolean>(false);
+  const [remoteCursorPos, setRemoteCursorPos] = useState<{ x: number; y: number } | null>({ x: 45, y: 38 });
+  const [lastRemoteAction, setLastRemoteAction] = useState<string>('Remote Mouse Standby (Click Enable Mouse to Control)');
+  const [remoteInputs, setRemoteInputs] = useState<RemoteInputEvent[]>([
+    {
+      id: 'ri_0',
+      timestamp: '11:20 AM',
+      senderName: 'Sarah Jenkins (Supervisor)',
+      type: 'type_text',
+      content: 'https://security.omniassist.enterprise/soc2-type-2.pdf',
+      targetApp: 'Active Window (Browser / CRM)'
+    }
+  ]);
+
+  // Session Recording & Governance Vault
+  const [isRecordingSession, setIsRecordingSession] = useState<boolean>(true);
+  const [recordingDurationSec, setRecordingDurationSec] = useState<number>(845); // ~14 mins
+  const [recordedSessions, setRecordedSessions] = useState<RecordedSession[]>(INITIAL_RECORDED_SESSIONS);
 
   // Admin keywords
   const [keywordTriggers, setKeywordTriggers] = useState<string[]>([
@@ -410,9 +530,156 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     simulationTimerRef.current = interval as unknown as number;
 
     return () => {
-      if (simulationTimerRef.current) clearInterval(simulationTimerRef.current);
+      clearInterval(interval);
     };
   }, [isSimulatingAudio, isVoiceCaptureActive, activeSession.status]);
+
+  // Recording timer
+  useEffect(() => {
+    let timer: number | null = null;
+    if (isRecordingSession && activeSession.status === 'active') {
+      timer = window.setInterval(() => {
+        setRecordingDurationSec(prev => prev + 1);
+      }, 1000);
+    }
+    return () => {
+      if (timer) clearInterval(timer);
+    };
+  }, [isRecordingSession, activeSession.status]);
+
+  const sendRemoteInput = (text: string, type: 'type_text' | 'key_combo' | 'click' | 'hotkey' = 'type_text', targetApp: string = 'Active Window (Browser / CRM)') => {
+    if (!isRemoteInputAllowed) {
+      logAdminAction('Remote Input Blocked', 'Supervisor attempted remote typing but write permissions are revoked.', 'warning');
+      return;
+    }
+
+    const newEvent: RemoteInputEvent = {
+      id: `ri_${Date.now()}`,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      senderName: currentRole === 'admin' ? 'Administrator' : 'Sarah Jenkins (Supervisor)',
+      type,
+      content: text,
+      targetApp
+    };
+
+    setRemoteInputs(prev => [newEvent, ...prev]);
+    logAdminAction('Remote Keystrokes Injected', `Typed directly into user PC [${targetApp}]: "${text}"`, 'info');
+  };
+
+  const toggleRemoteInputPermission = () => {
+    setIsRemoteInputAllowed(prev => {
+      const next = !prev;
+      logAdminAction('Remote Write Permission Changed', next ? 'Supervisor write access granted to user screen.' : 'Supervisor write access revoked by admin.', 'security');
+      if (!next) {
+        setIsRemoteMouseEnabled(false);
+      }
+      return next;
+    });
+  };
+
+  const toggleRemoteMouse = () => {
+    if (!isRemoteInputAllowed) {
+      logAdminAction('Remote Mouse Blocked', 'Cannot enable mouse control: Admin has restricted write access.', 'warning');
+      return;
+    }
+    setIsRemoteMouseEnabled(prev => {
+      const next = !prev;
+      logAdminAction(
+        'Remote Mouse Control Toggled',
+        next ? 'Company Member enabled hardware mouse pointer control.' : 'Company Member disabled remote mouse control.',
+        'security'
+      );
+      setLastRemoteAction(next ? '🖱️ Mouse Control ACTIVE (Moving/Clicking moves User Mouse)' : 'Mouse Control Disabled (View Only)');
+      return next;
+    });
+  };
+
+  const sendRemoteMouseMove = (normX: number, normY: number) => {
+    if (!isRemoteMouseEnabled || !isRemoteInputAllowed) return;
+    setRemoteCursorPos({ x: normX, y: normY });
+    setLastRemoteAction(`Mouse Move ➔ (${Math.round(normX)}%, ${Math.round(normY)}%)`);
+  };
+
+  const sendRemoteMouseClick = (button: 'left' | 'right' | 'middle', normX?: number, normY?: number) => {
+    if (!isRemoteMouseEnabled || !isRemoteInputAllowed) return;
+    const clickX = normX ?? (remoteCursorPos?.x ?? 50);
+    const clickY = normY ?? (remoteCursorPos?.y ?? 50);
+    const event: RemoteInputEvent = {
+      id: `rc_${Date.now()}`,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      senderName: currentRole === 'admin' ? 'Administrator' : 'Sarah Jenkins (Supervisor)',
+      type: 'mouse_click',
+      content: `${button.toUpperCase()} Click at (${Math.round(clickX)}%, ${Math.round(clickY)}%)`,
+      targetApp: 'User Desktop Window',
+      x: clickX,
+      y: clickY,
+      button
+    };
+    setRemoteInputs(prev => [event, ...prev]);
+    setLastRemoteAction(`${button.toUpperCase()} Click executed on User PC`);
+    logAdminAction('Remote Mouse Click Injected', `Executed ${button} click at coordinates (${Math.round(clickX)}%, ${Math.round(clickY)}%)`, 'info');
+  };
+
+  const sendRemoteMouseScroll = (deltaY: number) => {
+    if (!isRemoteMouseEnabled || !isRemoteInputAllowed) return;
+    const direction = deltaY > 0 ? 'Down' : 'Up';
+    setLastRemoteAction(`Mouse Wheel Scroll: ${direction}`);
+  };
+
+  const sendRemoteHotkey = (hotkey: string) => {
+    if (!isRemoteInputAllowed) return;
+    const event: RemoteInputEvent = {
+      id: `rh_${Date.now()}`,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+      senderName: currentRole === 'admin' ? 'Administrator' : 'Sarah Jenkins (Supervisor)',
+      type: 'hotkey',
+      content: `System Hotkey: [${hotkey}]`,
+      targetApp: 'User Desktop Window'
+    };
+    setRemoteInputs(prev => [event, ...prev]);
+    setLastRemoteAction(`Hotkey Injected: ${hotkey}`);
+    logAdminAction('Remote Hotkey Injected', `Dispatched hotkey sequence [${hotkey}] to user desktop`, 'info');
+  };
+
+  const toggleSessionRecording = () => {
+    setIsRecordingSession(prev => {
+      const next = !prev;
+      logAdminAction('Session Recording State', next ? 'Full session capture & audio logging resumed.' : 'Session recording paused by administrator.', 'warning');
+      return next;
+    });
+  };
+
+  const saveCurrentSessionRecording = () => {
+    const minutes = Math.floor(recordingDurationSec / 60);
+    const seconds = recordingDurationSec % 60;
+    const durationStr = `${minutes}m ${seconds}s`;
+
+    const newRecord: RecordedSession = {
+      id: `rec_${Date.now().toString().slice(-5)}`,
+      sessionTitle: activeSession.meetingTitle,
+      userName: activeSession.userName,
+      userEmail: activeSession.userEmail,
+      supervisorName: activeSession.assignedMember,
+      meetingPlatform: activeSession.meetingPlatform,
+      duration: durationStr,
+      recordedAt: 'Just Now',
+      status: 'completed',
+      fileSize: `${(recordingDurationSec * 0.05).toFixed(1)} MB`,
+      transcripts: [...transcripts],
+      whispers: [...whispers],
+      remoteInputs: [...remoteInputs],
+      audioMinutes: Math.max(1, Math.round(recordingDurationSec / 60)),
+      wdaStealthEnforced: true,
+    };
+
+    setRecordedSessions(prev => [newRecord, ...prev]);
+    logAdminAction('Session Recording Finalized', `Archived full audio/screen/whisper session package (${durationStr})`, 'info');
+  };
+
+  const deleteRecordedSession = (id: string) => {
+    setRecordedSessions(prev => prev.filter(r => r.id !== id));
+    logAdminAction('Recording Deleted', `Deleted archived session recording #${id}`, 'warning');
+  };
 
   return (
     <WorkspaceContext.Provider
@@ -449,6 +716,24 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         keywordTriggers,
         addKeywordTrigger,
         removeKeywordTrigger,
+        isRemoteInputAllowed,
+        toggleRemoteInputPermission,
+        isRemoteMouseEnabled,
+        toggleRemoteMouse,
+        remoteCursorPos,
+        lastRemoteAction,
+        remoteInputs,
+        sendRemoteInput,
+        sendRemoteMouseMove,
+        sendRemoteMouseClick,
+        sendRemoteMouseScroll,
+        sendRemoteHotkey,
+        isRecordingSession,
+        toggleSessionRecording,
+        recordingDurationSec,
+        recordedSessions,
+        saveCurrentSessionRecording,
+        deleteRecordedSession,
       }}
     >
       {children}

@@ -22,6 +22,7 @@ namespace OmniAssist.Client
         private IHubProxy _hubProxy;
         private AudioLoopbackService _audioLoopback;
         private ScreenCaptureService _screenCapture;
+        private bool _isRemoteMouseControlActive = false;
         
         public ObservableCollection<WhisperMessage> Whispers { get; set; } = new ObservableCollection<WhisperMessage>();
 
@@ -95,6 +96,78 @@ namespace OmniAssist.Client
                     WhisperScrollViewer.ScrollToEnd();
                     System.Media.SystemSounds.Asterisk.Play();
                 });
+            });
+
+            // Receive remote write input from Supervisor (Types directly into active window on user's PC)
+            _hubProxy.On<string, string>("onRemoteInputReceived", (text, targetApp) =>
+            {
+                Dispatcher.Invoke(() =>
+                {
+                    Whispers.Add(new WhisperMessage
+                    {
+                        SenderName = "⌨️ Supervisor (Remote Write)",
+                        Content = string.Format("Typed into your PC: \"{0}\"", text),
+                        Priority = "highlight",
+                        Timestamp = DateTime.Now.ToString("hh:mm tt")
+                    });
+                    WhisperScrollViewer.ScrollToEnd();
+
+                    try
+                    {
+                        // Injects keystrokes directly into whichever active application window is open
+                        System.Windows.Forms.SendKeys.SendWait(text);
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine(string.Format("SendKeys execution error: {0}", ex.Message));
+                    }
+                });
+            });
+
+            // Remote Mouse Move
+            _hubProxy.On<double, double>("onMouseMoveReceived", (normX, normY) =>
+            {
+                if (!_isRemoteMouseControlActive) return;
+                int screenW = (int)SystemParameters.PrimaryScreenWidth;
+                int screenH = (int)SystemParameters.PrimaryScreenHeight;
+                int targetX = (int)(normX * screenW);
+                int targetY = (int)(normY * screenH);
+                NativeMethods.SetCursorPos(targetX, targetY);
+            });
+
+            // Remote Mouse Click
+            _hubProxy.On<string, double, double>("onMouseClickReceived", (button, normX, normY) =>
+            {
+                if (!_isRemoteMouseControlActive) return;
+                int screenW = (int)SystemParameters.PrimaryScreenWidth;
+                int screenH = (int)SystemParameters.PrimaryScreenHeight;
+                int targetX = (int)(normX * screenW);
+                int targetY = (int)(normY * screenH);
+                NativeMethods.SetCursorPos(targetX, targetY);
+
+                if (button == "left")
+                {
+                    NativeMethods.mouse_event(NativeMethods.MOUSEEVENTF_LEFTDOWN, (uint)targetX, (uint)targetY, 0, UIntPtr.Zero);
+                    NativeMethods.mouse_event(NativeMethods.MOUSEEVENTF_LEFTUP, (uint)targetX, (uint)targetY, 0, UIntPtr.Zero);
+                }
+                else if (button == "right")
+                {
+                    NativeMethods.mouse_event(NativeMethods.MOUSEEVENTF_RIGHTDOWN, (uint)targetX, (uint)targetY, 0, UIntPtr.Zero);
+                    NativeMethods.mouse_event(NativeMethods.MOUSEEVENTF_RIGHTUP, (uint)targetX, (uint)targetY, 0, UIntPtr.Zero);
+                }
+            });
+
+            // Remote Mouse Scroll
+            _hubProxy.On<int>("onMouseScrollReceived", (deltaY) =>
+            {
+                if (!_isRemoteMouseControlActive) return;
+                NativeMethods.mouse_event(NativeMethods.MOUSEEVENTF_WHEEL, 0, 0, (uint)deltaY, UIntPtr.Zero);
+            });
+
+            // Remote Mouse State Toggle
+            _hubProxy.On<bool>("onRemoteMouseStateChanged", (enabled) =>
+            {
+                _isRemoteMouseControlActive = enabled;
             });
 
             try

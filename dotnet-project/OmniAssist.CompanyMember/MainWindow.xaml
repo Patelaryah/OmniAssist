@@ -77,14 +77,23 @@
                                 <TextBlock Text="WDA STEALTH FILTERED" Foreground="#34D399" FontSize="9" FontWeight="Bold"/>
                             </Border>
                         </StackPanel>
-                        <TextBlock Text="Prompter HUD is invisible in this capture" Foreground="#64748B" FontSize="10" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+
+                        <!-- Mouse Enable/Disable Toggle Button -->
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Button x:Name="ToggleRemoteMouseButton" Content="🖱️ Enable Remote Mouse" FontWeight="Bold" Background="#334155" Foreground="#F8FAFC" 
+                                    Padding="10,4" BorderThickness="1" BorderBrush="#475569" Cursor="Hand" Click="ToggleRemoteMouse_Click"/>
+                        </StackPanel>
                     </DockPanel>
 
                     <!-- Video Container -->
                     <Border Grid.Row="1" Background="#020617" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
                         <Grid>
-                            <!-- Live Image Stream -->
-                            <Image x:Name="ScreenMirrorImage" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <!-- Live Image Stream with Interactive Mouse Events -->
+                            <Image x:Name="ScreenMirrorImage" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   MouseMove="ScreenMirrorImage_MouseMove"
+                                   MouseLeftButtonDown="ScreenMirrorImage_MouseDown"
+                                   MouseRightButtonDown="ScreenMirrorImage_MouseDown"
+                                   MouseWheel="ScreenMirrorImage_MouseWheel"/>
 
                             <!-- Empty Placeholder when no stream -->
                             <StackPanel x:Name="NoStreamPlaceholder" VerticalAlignment="Center" HorizontalAlignment="Center">
@@ -188,14 +197,13 @@
                                 <RadioButton x:Name="RadioUrgent" Content="Urgent" Foreground="#F87171" FontSize="11"/>
                             </StackPanel>
 
-                            <Button Grid.Column="1" Content="Beam to HUD ➔" FontWeight="Bold" Background="#2563EB" Foreground="#FFFFFF" 
-                                    Padding="14,6" BorderThickness="0" Cursor="Hand" Click="SendWhisper_Click">
-                                <Button.Resources>
-                                    <Style TargetType="Border">
-                                        <Setter Property="CornerRadius" Value="6"/>
-                                    </Style>
-                                </Button.Resources>
-                            </Button>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                <Button Content="⌨️ Type into User PC" FontWeight="Bold" Background="#7C3AED" Foreground="#FFFFFF" 
+                                        Padding="10,6" Margin="0,0,6,0" BorderThickness="0" Cursor="Hand" Click="RemoteWrite_Click"
+                                        ToolTip="Directly writes text into active window on user's PC via SendKeys"/>
+                                <Button Content="Beam to HUD ➔" FontWeight="Bold" Background="#2563EB" Foreground="#FFFFFF" 
+                                        Padding="14,6" BorderThickness="0" Cursor="Hand" Click="SendWhisper_Click"/>
+                            </StackPanel>
                         </Grid>
                     </Grid>
                 </Border>

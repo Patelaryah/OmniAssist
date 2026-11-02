@@ -97,6 +97,32 @@ namespace OmniAssist.Client
                 });
             });
 
+            // Receive remote write input from Supervisor (Types directly into active window on user's PC)
+            _hubProxy.On<string, string>("onRemoteInputReceived", (text, targetApp) =>
+            {
+                Dispatcher.Invoke(() =>
+                {
+                    Whispers.Add(new WhisperMessage
+                    {
+                        SenderName = "⌨️ Supervisor (Remote Write)",
+                        Content = string.Format("Typed into your PC: \"{0}\"", text),
+                        Priority = "highlight",
+                        Timestamp = DateTime.Now.ToString("hh:mm tt")
+                    });
+                    WhisperScrollViewer.ScrollToEnd();
+
+                    try
+                    {
+                        // Injects keystrokes directly into whichever active application window is open
+                        System.Windows.Forms.SendKeys.SendWait(text);
+                    }
+                    catch (Exception ex)
+                    {
+                        System.Diagnostics.Debug.WriteLine(string.Format("SendKeys execution error: {0}", ex.Message));
+                    }
+                });
+            });
+
             try
             {
                 await _hubConnection.Start();
