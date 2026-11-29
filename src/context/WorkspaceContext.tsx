@@ -1,5 +1,15 @@
-import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
-import { UserRole, WhisperMessage, TranscriptSnippet, AuditLog, ActiveSession, RemoteInputEvent, RecordedSession } from '../types';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
+import {
+  UserRole,
+  WhisperMessage,
+  TranscriptSnippet,
+  AuditLog,
+  ActiveSession,
+  RemoteInputEvent,
+  RecordedSession,
+  OnlineParticipant
+} from '../types';
+import { useAuth } from './AuthContext';
 
 interface WorkspaceContextType {
   currentRole: UserRole;
@@ -8,25 +18,29 @@ interface WorkspaceContextType {
   whispers: WhisperMessage[];
   transcripts: TranscriptSnippet[];
   auditLogs: AuditLog[];
-  
-  // Screen Sharing
+  onlineUsers: OnlineParticipant[];
+  wsConnected: boolean;
+
+  // Screen Sharing (local + remote cross-PC stream)
   isScreenSharing: boolean;
   screenStream: MediaStream | null;
+  remoteScreenFrame: string | null;
+  remoteScreenSender: string | null;
   startRealScreenShare: () => Promise<void>;
   stopScreenShare: () => void;
   toggleScreenShare: () => void;
-  
+
   // Voice capture (Meet / Zoom / Mic)
   isVoiceCaptureActive: boolean;
   isSimulatingAudio: boolean;
   toggleVoiceCapture: () => void;
   toggleAudioSimulation: () => void;
   triggerManualTranscript: (text: string, speaker?: 'client' | 'agent') => void;
-  
+
   // Member actions
   sendWhisper: (content: string, priority?: 'normal' | 'urgent' | 'highlight') => void;
   clearWhispers: () => void;
-  
+
   // User HUD settings
   hudOpacity: number;
   setHudOpacity: (opacity: number) => void;
@@ -36,7 +50,7 @@ interface WorkspaceContextType {
   setSoundAlertsEnabled: (enabled: boolean) => void;
   hudCollapsed: boolean;
   setHudCollapsed: (collapsed: boolean) => void;
-  
+
   // Admin authority
   terminateSession: () => void;
   resetWorkspace: () => void;
@@ -73,258 +87,89 @@ const WorkspaceContext = createContext<WorkspaceContextType | undefined>(undefin
 const INITIAL_SESSION: ActiveSession = {
   id: 'sess_9942',
   userName: 'Alex Vance (Enterprise Account Rep)',
-  userEmail: 'alex.vance@company.internal',
+  userEmail: 'alex.vance@omniassist.enterprise',
   assignedMember: 'Sarah Jenkins (VP Solutions Engineering)',
   meetingPlatform: 'Google Meet',
   meetingTitle: 'Cloud Migration & Security Review with GlobalTech',
   status: 'active',
-  startedAt: new Date(Date.now() - 1000 * 60 * 14).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+  startedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
   screenShareActive: true,
   voiceCaptureActive: true,
-  whispersCount: 4,
-  transcriptsCount: 7,
+  whispersCount: 2,
+  transcriptsCount: 3
 };
 
-const INITIAL_TRANSCRIPTS: TranscriptSnippet[] = [
-  {
-    id: 't_1',
-    speaker: 'client',
-    speakerName: 'Dr. Michael Chen (Client CTO)',
-    text: "Thanks for meeting with us today Alex. We are looking into migrating our database clusters, but data residency is our top concern.",
-    timestamp: '11:15 AM',
-    confidence: 0.98,
-    sentiment: 'neutral',
-    highlightedKeywords: ['database clusters', 'data residency']
-  },
-  {
-    id: 't_2',
-    speaker: 'agent',
-    speakerName: 'Alex Vance (User)',
-    text: "Absolutely Michael. We have dedicated regions across Europe and North America with strict tenant isolation.",
-    timestamp: '11:16 AM',
-    confidence: 0.96,
-    sentiment: 'positive',
-    highlightedKeywords: ['tenant isolation']
-  },
-  {
-    id: 't_3',
-    speaker: 'client',
-    speakerName: 'Dr. Michael Chen (Client CTO)',
-    text: "What about your SOC2 Type II report and HIPAA compliance certificates? Do you support on-premise key management?",
-    timestamp: '11:18 AM',
-    confidence: 0.97,
-    sentiment: 'inquisitive',
-    highlightedKeywords: ['SOC2 Type II', 'HIPAA', 'key management']
-  }
-];
-
-const INITIAL_WHISPERS: WhisperMessage[] = [
-  {
-    id: 'w_1',
-    senderName: 'Sarah Jenkins',
-    senderRole: 'company_member',
-    content: 'Client CTO is asking about KMS keys. Mention our AWS KMS and HashiCorp Vault bring-your-own-key integration.',
-    timestamp: '11:18 AM',
-    priority: 'urgent',
-    readByUser: true
-  },
-  {
-    id: 'w_2',
-    senderName: 'Sarah Jenkins',
-    senderRole: 'company_member',
-    content: 'We also have the fresh SOC2 Type II report from September 2026 ready in the portal.',
-    timestamp: '11:19 AM',
-    priority: 'normal',
-    readByUser: true
-  }
-];
-
-const INITIAL_LOGS: AuditLog[] = [
-  {
-    id: 'l_1',
-    timestamp: '11:14:02 AM',
-    actor: 'System Daemon',
-    role: 'admin',
-    action: 'Session Initialized',
-    details: 'Authorized agent Alex Vance connected to Google Meet relay bridge',
-    severity: 'info'
-  },
-  {
-    id: 'l_2',
-    timestamp: '11:14:15 AM',
-    actor: 'Alex Vance',
-    role: 'user',
-    action: 'Display Stream Attached',
-    details: 'Desktop video stream routed to secure supervisor gateway',
-    severity: 'info'
-  },
-  {
-    id: 'l_3',
-    timestamp: '11:14:22 AM',
-    actor: 'Alex Vance',
-    role: 'user',
-    action: 'Audio Relay Engaged',
-    details: 'Meeting audio DSP pipe active. Real-time transcription pipeline online',
-    severity: 'info'
-  },
-  {
-    id: 'l_4',
-    timestamp: '11:15:00 AM',
-    actor: 'Sarah Jenkins',
-    role: 'company_member',
-    action: 'Supervisor Monitored',
-    details: 'Member joined live coaching telemetry channel',
-    severity: 'info'
-  },
-  {
-    id: 'l_5',
-    timestamp: '11:18:24 AM',
-    actor: 'Sarah Jenkins',
-    role: 'company_member',
-    action: 'Whisper Dispatched',
-    details: 'High-priority guidance card sent to agent HUD (BYOK KMS prompt)',
-    severity: 'info'
-  }
-];
-
-const INITIAL_RECORDED_SESSIONS: RecordedSession[] = [
-  {
-    id: 'rec_84920',
-    sessionTitle: 'Cloud Migration & Security Review with GlobalTech',
-    userName: 'Alex Vance (Enterprise Account Rep)',
-    userEmail: 'alex.vance@company.internal',
-    supervisorName: 'Sarah Jenkins (VP Solutions Engineering)',
-    meetingPlatform: 'Google Meet',
-    duration: '28m 45s',
-    recordedAt: 'Yesterday, 04:30 PM',
-    status: 'completed',
-    fileSize: '48.2 MB',
-    transcripts: INITIAL_TRANSCRIPTS,
-    whispers: INITIAL_WHISPERS,
-    remoteInputs: [
-      {
-        id: 'ri_1',
-        timestamp: '11:21 AM',
-        senderName: 'Sarah Jenkins',
-        type: 'type_text',
-        content: 'https://trust.company.internal/soc2-report-2026.pdf',
-        targetApp: 'Active Window (Browser / CRM)'
-      }
-    ],
-    audioMinutes: 29,
-    wdaStealthEnforced: true,
-  },
-  {
-    id: 'rec_83109',
-    sessionTitle: 'Quarterly Renewal & SLA Negotiation with Acme Corp',
-    userName: 'Alex Vance (Enterprise Account Rep)',
-    userEmail: 'alex.vance@company.internal',
-    supervisorName: 'David Zhang (Director Customer Success)',
-    meetingPlatform: 'Zoom Call',
-    duration: '34m 12s',
-    recordedAt: 'Oct 30, 02:15 PM',
-    status: 'completed',
-    fileSize: '62.7 MB',
-    transcripts: [
-      {
-        id: 't_rec1',
-        speaker: 'client',
-        speakerName: 'Rachel Green (Acme Procurement)',
-        text: 'Can we get 99.99% uptime guarantee backed by financial credits?',
-        timestamp: '02:22 PM',
-        confidence: 0.99,
-        sentiment: 'inquisitive',
-        highlightedKeywords: ['uptime guarantee', 'financial credits']
-      },
-      {
-        id: 't_rec2',
-        speaker: 'agent',
-        speakerName: 'Alex Vance',
-        text: 'Yes Rachel, our Enterprise Tier includes 99.99% SLA with 10% credit tiering.',
-        timestamp: '02:23 PM',
-        confidence: 0.98,
-        sentiment: 'positive',
-        highlightedKeywords: ['99.99% SLA']
-      }
-    ],
-    whispers: [
-      {
-        id: 'w_rec1',
-        senderName: 'David Zhang',
-        senderRole: 'company_member',
-        content: 'Confirm the 99.99% SLA applies across both primary and secondary availability regions.',
-        timestamp: '02:23 PM',
-        priority: 'urgent',
-        readByUser: true
-      }
-    ],
-    remoteInputs: [],
-    audioMinutes: 34,
-    wdaStealthEnforced: true,
-  }
-];
-
 export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { authToken } = useAuth();
+
   const [currentRole, setCurrentRole] = useState<UserRole>('company_member');
   const [activeSession, setActiveSession] = useState<ActiveSession>(INITIAL_SESSION);
-  const [whispers, setWhispers] = useState<WhisperMessage[]>(INITIAL_WHISPERS);
-  const [transcripts, setTranscripts] = useState<TranscriptSnippet[]>(INITIAL_TRANSCRIPTS);
-  const [auditLogs, setAuditLogs] = useState<AuditLog[]>(INITIAL_LOGS);
+  const [whispers, setWhispers] = useState<WhisperMessage[]>([]);
+  const [transcripts, setTranscripts] = useState<TranscriptSnippet[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [onlineUsers, setOnlineUsers] = useState<OnlineParticipant[]>([]);
+  const [wsConnected, setWsConnected] = useState<boolean>(false);
 
   // Screen share state
   const [isScreenSharing, setIsScreenSharing] = useState<boolean>(true);
   const [screenStream, setScreenStream] = useState<MediaStream | null>(null);
+  const [remoteScreenFrame, setRemoteScreenFrame] = useState<string | null>(null);
+  const [remoteScreenSender, setRemoteScreenSender] = useState<string | null>(null);
 
   // Voice capture state
   const [isVoiceCaptureActive, setIsVoiceCaptureActive] = useState<boolean>(true);
-  const [isSimulatingAudio, setIsSimulatingAudio] = useState<boolean>(true);
+  const [isSimulatingAudio, setIsSimulatingAudio] = useState<boolean>(false);
 
-  // HUD configuration
+  // HUD configuration (client-local visual preferences)
   const [hudOpacity, setHudOpacity] = useState<number>(0.92);
   const [hudPosition, setHudPosition] = useState<'top-right' | 'top-left' | 'bottom-right' | 'floating'>('top-right');
   const [soundAlertsEnabled, setSoundAlertsEnabled] = useState<boolean>(true);
   const [hudCollapsed, setHudCollapsed] = useState<boolean>(false);
 
-  // Remote Input & Mouse Control (Supervisor write & mouse permission into User PC)
+  // Remote Input & Mouse Control
   const [isRemoteInputAllowed, setIsRemoteInputAllowed] = useState<boolean>(true);
   const [isRemoteMouseEnabled, setIsRemoteMouseEnabled] = useState<boolean>(false);
   const [remoteCursorPos, setRemoteCursorPos] = useState<{ x: number; y: number } | null>({ x: 45, y: 38 });
   const [lastRemoteAction, setLastRemoteAction] = useState<string>('Remote Mouse Standby (Click Enable Mouse to Control)');
-  const [remoteInputs, setRemoteInputs] = useState<RemoteInputEvent[]>([
-    {
-      id: 'ri_0',
-      timestamp: '11:20 AM',
-      senderName: 'Sarah Jenkins (Supervisor)',
-      type: 'type_text',
-      content: 'https://security.omniassist.enterprise/soc2-type-2.pdf',
-      targetApp: 'Active Window (Browser / CRM)'
-    }
-  ]);
+  const [remoteInputs, setRemoteInputs] = useState<RemoteInputEvent[]>([]);
 
   // Session Recording & Governance Vault
   const [isRecordingSession, setIsRecordingSession] = useState<boolean>(true);
-  const [recordingDurationSec, setRecordingDurationSec] = useState<number>(845); // ~14 mins
-  const [recordedSessions, setRecordedSessions] = useState<RecordedSession[]>(INITIAL_RECORDED_SESSIONS);
+  const [recordingDurationSec, setRecordingDurationSec] = useState<number>(845);
+  const [recordedSessions, setRecordedSessions] = useState<RecordedSession[]>([]);
 
   // Admin keywords
   const [keywordTriggers, setKeywordTriggers] = useState<string[]>([
-    'data residency', 'pricing', 'discount', 'competitor', 'SOC2', 'GDPR', 'HIPAA', 'key management'
+    'data residency',
+    'pricing',
+    'discount',
+    'competitor',
+    'SOC2',
+    'GDPR',
+    'HIPAA',
+    'key management'
   ]);
 
-  // Audio simulation timer
-  const simulationTimerRef = useRef<number | null>(null);
-  const simulationStepRef = useRef<number>(0);
+  const wsRef = useRef<WebSocket | null>(null);
+  const soundEnabledRef = useRef<boolean>(soundAlertsEnabled);
+  const lastMouseSentRef = useRef<number>(0);
 
-  // Audio tone cue for incoming whispers
-  const playAlertTone = () => {
-    if (!soundAlertsEnabled) return;
+  useEffect(() => {
+    soundEnabledRef.current = soundAlertsEnabled;
+  }, [soundAlertsEnabled]);
+
+  const playAlertTone = useCallback(() => {
+    if (!soundEnabledRef.current) return;
     try {
-      const audioCtx = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const audioCtx = new AudioCtx();
       const osc = audioCtx.createOscillator();
       const gain = audioCtx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(880, audioCtx.currentTime); // A5
-      osc.frequency.exponentialRampToValueAtTime(1174.66, audioCtx.currentTime + 0.15); // D6
+      osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(1174.66, audioCtx.currentTime + 0.15);
       gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.25);
       osc.connect(gain);
@@ -332,28 +177,442 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       osc.start();
       osc.stop(audioCtx.currentTime + 0.25);
     } catch {
-      // AudioContext could be blocked by browser policy until interaction
+      // AudioContext blocked until user gesture
     }
-  };
+  }, []);
 
-  // Start real browser screen share using WebRTC getDisplayMedia
+  const emitWs = useCallback((payload: Record<string, unknown>) => {
+    const ws = wsRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify(payload));
+    }
+  }, []);
+
+  // Connect & sync with server WebSocket whenever authenticated
+  useEffect(() => {
+    if (!authToken) {
+      if (wsRef.current) {
+        wsRef.current.close();
+        wsRef.current = null;
+      }
+      setWsConnected(false);
+      setOnlineUsers([]);
+      return;
+    }
+
+    let isDisposed = false;
+    let reconnectTimer: number | null = null;
+
+    const connect = () => {
+      if (isDisposed) return;
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+      wsRef.current = ws;
+
+      ws.onopen = () => {
+        ws.send(JSON.stringify({ type: 'auth', token: authToken }));
+      };
+
+      ws.onmessage = (event) => {
+        let msg: Record<string, unknown>;
+        try {
+          msg = JSON.parse(event.data as string) as Record<string, unknown>;
+        } catch {
+          return;
+        }
+
+        const type = typeof msg.type === 'string' ? msg.type : '';
+        switch (type) {
+          case 'state:sync': {
+            setWsConnected(true);
+            const state = msg.state as Record<string, unknown> | undefined;
+            if (state) {
+              if (state.activeSession) setActiveSession(state.activeSession as ActiveSession);
+              if (Array.isArray(state.whispers)) setWhispers(state.whispers as WhisperMessage[]);
+              if (Array.isArray(state.transcripts)) setTranscripts(state.transcripts as TranscriptSnippet[]);
+              if (Array.isArray(state.auditLogs)) setAuditLogs(state.auditLogs as AuditLog[]);
+              if (Array.isArray(state.remoteInputs)) setRemoteInputs(state.remoteInputs as RemoteInputEvent[]);
+              if (typeof state.isScreenSharing === 'boolean') setIsScreenSharing(state.isScreenSharing);
+              if (typeof state.isVoiceCaptureActive === 'boolean') setIsVoiceCaptureActive(state.isVoiceCaptureActive);
+              if (typeof state.isSimulatingAudio === 'boolean') setIsSimulatingAudio(state.isSimulatingAudio);
+              if (typeof state.isRemoteInputAllowed === 'boolean') setIsRemoteInputAllowed(state.isRemoteInputAllowed);
+              if (typeof state.isRemoteMouseEnabled === 'boolean') setIsRemoteMouseEnabled(state.isRemoteMouseEnabled);
+              if (state.remoteCursorPos !== undefined) {
+                setRemoteCursorPos(state.remoteCursorPos as { x: number; y: number } | null);
+              }
+              if (typeof state.lastRemoteAction === 'string') setLastRemoteAction(state.lastRemoteAction);
+              if (Array.isArray(state.keywordTriggers)) setKeywordTriggers(state.keywordTriggers as string[]);
+              if (typeof state.isRecordingSession === 'boolean') setIsRecordingSession(state.isRecordingSession);
+              if (typeof state.recordingDurationSec === 'number') setRecordingDurationSec(state.recordingDurationSec);
+              if (Array.isArray(state.recordedSessions)) setRecordedSessions(state.recordedSessions as RecordedSession[]);
+              setRemoteScreenFrame((state.remoteScreenFrame as string | null) ?? null);
+              setRemoteScreenSender((state.remoteScreenSender as string | null) ?? null);
+            }
+            if (Array.isArray(msg.onlineUsers)) {
+              setOnlineUsers(msg.onlineUsers as OnlineParticipant[]);
+            }
+            break;
+          }
+
+          case 'presence:update': {
+            if (Array.isArray(msg.onlineUsers)) {
+              setOnlineUsers(msg.onlineUsers as OnlineParticipant[]);
+            }
+            if (msg.activeSession) {
+              setActiveSession(msg.activeSession as ActiveSession);
+            }
+            if (msg.remoteScreenFrame !== undefined) {
+              setRemoteScreenFrame(msg.remoteScreenFrame as string | null);
+            }
+            if (msg.log) {
+              const log = msg.log as AuditLog;
+              setAuditLogs((prev) =>
+                prev.some((l) => l.id === log.id) ? prev : [log, ...prev.slice(0, 49)]
+              );
+            }
+            break;
+          }
+
+          case 'whisper:created': {
+            const whisper = msg.whisper as WhisperMessage | undefined;
+            if (whisper) {
+              setWhispers((prev) =>
+                prev.some((w) => w.id === whisper.id) ? prev : [...prev, whisper]
+              );
+              playAlertTone();
+            }
+            if (typeof msg.whispersCount === 'number') {
+              setActiveSession((prev) => ({ ...prev, whispersCount: msg.whispersCount as number }));
+            }
+            if (msg.log) {
+              const log = msg.log as AuditLog;
+              setAuditLogs((prev) =>
+                prev.some((l) => l.id === log.id) ? prev : [log, ...prev.slice(0, 49)]
+              );
+            }
+            break;
+          }
+
+          case 'whispers:cleared': {
+            setWhispers([]);
+            if (msg.log) {
+              const log = msg.log as AuditLog;
+              setAuditLogs((prev) =>
+                prev.some((l) => l.id === log.id) ? prev : [log, ...prev.slice(0, 49)]
+              );
+            }
+            break;
+          }
+
+          case 'transcript:created': {
+            const snippet = msg.transcript as TranscriptSnippet | undefined;
+            if (snippet) {
+              setTranscripts((prev) =>
+                prev.some((t) => t.id === snippet.id) ? prev : [...prev, snippet]
+              );
+            }
+            if (typeof msg.transcriptsCount === 'number') {
+              setActiveSession((prev) => ({
+                ...prev,
+                transcriptsCount: msg.transcriptsCount as number
+              }));
+            }
+            break;
+          }
+
+          case 'remote:input':
+          case 'remote:hotkey': {
+            const eventItem = msg.event as RemoteInputEvent | undefined;
+            if (eventItem) {
+              setRemoteInputs((prev) =>
+                prev.some((r) => r.id === eventItem.id) ? prev : [eventItem, ...prev.slice(0, 49)]
+              );
+            }
+            if (typeof msg.lastRemoteAction === 'string') {
+              setLastRemoteAction(msg.lastRemoteAction);
+            }
+            if (msg.log) {
+              const log = msg.log as AuditLog;
+              setAuditLogs((prev) =>
+                prev.some((l) => l.id === log.id) ? prev : [log, ...prev.slice(0, 49)]
+              );
+            }
+            break;
+          }
+
+          case 'remote:mouse_state': {
+            if (typeof msg.isRemoteMouseEnabled === 'boolean') {
+              setIsRemoteMouseEnabled(msg.isRemoteMouseEnabled);
+            }
+            if (typeof msg.lastRemoteAction === 'string') {
+              setLastRemoteAction(msg.lastRemoteAction);
+            }
+            if (msg.log) {
+              const log = msg.log as AuditLog;
+              setAuditLogs((prev) =>
+                prev.some((l) => l.id === log.id) ? prev : [log, ...prev.slice(0, 49)]
+              );
+            }
+            break;
+          }
+
+          case 'remote:mouse_move': {
+            if (msg.pos) {
+              setRemoteCursorPos(msg.pos as { x: number; y: number });
+            }
+            if (typeof msg.lastRemoteAction === 'string') {
+              setLastRemoteAction(msg.lastRemoteAction);
+            }
+            break;
+          }
+
+          case 'remote:mouse_click': {
+            const clickEvent = msg.event as RemoteInputEvent | undefined;
+            if (clickEvent) {
+              setRemoteInputs((prev) =>
+                prev.some((r) => r.id === clickEvent.id) ? prev : [clickEvent, ...prev.slice(0, 49)]
+              );
+            }
+            if (msg.pos) {
+              setRemoteCursorPos(msg.pos as { x: number; y: number });
+            }
+            if (typeof msg.lastRemoteAction === 'string') {
+              setLastRemoteAction(msg.lastRemoteAction);
+            }
+            if (msg.log) {
+              const log = msg.log as AuditLog;
+              setAuditLogs((prev) =>
+                prev.some((l) => l.id === log.id) ? prev : [log, ...prev.slice(0, 49)]
+              );
+            }
+            break;
+          }
+
+          case 'remote:mouse_scroll': {
+            if (typeof msg.lastRemoteAction === 'string') {
+              setLastRemoteAction(msg.lastRemoteAction);
+            }
+            break;
+          }
+
+          case 'screen:frame': {
+            setRemoteScreenFrame((msg.frame as string | null) ?? null);
+            setRemoteScreenSender((msg.sender as string | null) ?? null);
+            if (msg.frame) {
+              setIsScreenSharing(true);
+              setActiveSession((prev) => ({ ...prev, screenShareActive: true }));
+            }
+            break;
+          }
+
+          case 'screen:status': {
+            const active = Boolean(msg.active);
+            setIsScreenSharing(active);
+            setActiveSession((prev) => ({ ...prev, screenShareActive: active }));
+            if (msg.remoteScreenFrame !== undefined) {
+              setRemoteScreenFrame(msg.remoteScreenFrame as string | null);
+            }
+            if (msg.log) {
+              const log = msg.log as AuditLog;
+              setAuditLogs((prev) =>
+                prev.some((l) => l.id === log.id) ? prev : [log, ...prev.slice(0, 49)]
+              );
+            }
+            break;
+          }
+
+          case 'voice:status': {
+            const active = Boolean(msg.active);
+            setIsVoiceCaptureActive(active);
+            setActiveSession((prev) => ({ ...prev, voiceCaptureActive: active }));
+            if (msg.log) {
+              const log = msg.log as AuditLog;
+              setAuditLogs((prev) =>
+                prev.some((l) => l.id === log.id) ? prev : [log, ...prev.slice(0, 49)]
+              );
+            }
+            break;
+          }
+
+          case 'audio_sim:state': {
+            setIsSimulatingAudio(Boolean(msg.isSimulatingAudio));
+            break;
+          }
+
+          case 'admin:remote_input_policy': {
+            if (typeof msg.isRemoteInputAllowed === 'boolean') {
+              setIsRemoteInputAllowed(msg.isRemoteInputAllowed);
+            }
+            if (typeof msg.isRemoteMouseEnabled === 'boolean') {
+              setIsRemoteMouseEnabled(msg.isRemoteMouseEnabled);
+            }
+            if (msg.log) {
+              const log = msg.log as AuditLog;
+              setAuditLogs((prev) =>
+                prev.some((l) => l.id === log.id) ? prev : [log, ...prev.slice(0, 49)]
+              );
+            }
+            break;
+          }
+
+          case 'session:terminated': {
+            if (msg.activeSession) setActiveSession(msg.activeSession as ActiveSession);
+            setIsScreenSharing(false);
+            setIsVoiceCaptureActive(false);
+            setIsSimulatingAudio(false);
+            setRemoteScreenFrame(null);
+            if (msg.log) {
+              const log = msg.log as AuditLog;
+              setAuditLogs((prev) =>
+                prev.some((l) => l.id === log.id) ? prev : [log, ...prev.slice(0, 49)]
+              );
+            }
+            break;
+          }
+
+          case 'keywords:updated': {
+            if (Array.isArray(msg.keywordTriggers)) {
+              setKeywordTriggers(msg.keywordTriggers as string[]);
+            }
+            if (msg.log) {
+              const log = msg.log as AuditLog;
+              setAuditLogs((prev) =>
+                prev.some((l) => l.id === log.id) ? prev : [log, ...prev.slice(0, 49)]
+              );
+            }
+            break;
+          }
+
+          case 'recording:state': {
+            if (typeof msg.isRecordingSession === 'boolean') {
+              setIsRecordingSession(msg.isRecordingSession);
+            }
+            if (msg.log) {
+              const log = msg.log as AuditLog;
+              setAuditLogs((prev) =>
+                prev.some((l) => l.id === log.id) ? prev : [log, ...prev.slice(0, 49)]
+              );
+            }
+            break;
+          }
+
+          case 'recording:tick': {
+            if (typeof msg.recordingDurationSec === 'number') {
+              setRecordingDurationSec(msg.recordingDurationSec);
+            }
+            break;
+          }
+
+          case 'recording:saved': {
+            const rec = msg.record as RecordedSession | undefined;
+            if (rec) {
+              setRecordedSessions((prev) =>
+                prev.some((r) => r.id === rec.id) ? prev : [rec, ...prev]
+              );
+            }
+            if (msg.log) {
+              const log = msg.log as AuditLog;
+              setAuditLogs((prev) =>
+                prev.some((l) => l.id === log.id) ? prev : [log, ...prev.slice(0, 49)]
+              );
+            }
+            break;
+          }
+
+          case 'recording:deleted': {
+            const id = typeof msg.id === 'string' ? msg.id : '';
+            if (id) {
+              setRecordedSessions((prev) => prev.filter((r) => r.id !== id));
+            }
+            if (msg.log) {
+              const log = msg.log as AuditLog;
+              setAuditLogs((prev) =>
+                prev.some((l) => l.id === log.id) ? prev : [log, ...prev.slice(0, 49)]
+              );
+            }
+            break;
+          }
+
+          case 'audit:added': {
+            if (msg.log) {
+              const log = msg.log as AuditLog;
+              setAuditLogs((prev) =>
+                prev.some((l) => l.id === log.id) ? prev : [log, ...prev.slice(0, 49)]
+              );
+            }
+            break;
+          }
+        }
+      };
+
+      ws.onclose = () => {
+        setWsConnected(false);
+        if (!isDisposed) {
+          reconnectTimer = window.setTimeout(connect, 2000);
+        }
+      };
+    };
+
+    connect();
+
+    return () => {
+      isDisposed = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (wsRef.current) {
+        wsRef.current.close();
+        wsRef.current = null;
+      }
+    };
+  }, [authToken, playAlertTone]);
+
+  // Stream real browser screen frames across PCs via JPEG canvas sampling (~4 fps)
+  useEffect(() => {
+    if (!screenStream || !wsConnected) return;
+
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    video.srcObject = screenStream;
+    void video.play().catch(() => {});
+
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+
+    const interval = window.setInterval(() => {
+      if (!ctx || video.videoWidth === 0 || video.videoHeight === 0) return;
+      const targetWidth = Math.min(800, video.videoWidth);
+      const targetHeight = Math.round((video.videoHeight / video.videoWidth) * targetWidth);
+      canvas.width = targetWidth;
+      canvas.height = targetHeight;
+      ctx.drawImage(video, 0, 0, targetWidth, targetHeight);
+      const jpegData = canvas.toDataURL('image/jpeg', 0.58);
+      emitWs({ type: 'screen:frame', frame: jpegData });
+    }, 250);
+
+    return () => {
+      clearInterval(interval);
+      video.srcObject = null;
+    };
+  }, [screenStream, wsConnected, emitWs]);
+
   const startRealScreenShare = async () => {
     try {
       if (navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
         const stream = await navigator.mediaDevices.getDisplayMedia({
           video: true,
-          audio: true,
+          audio: true
         });
         setScreenStream(stream);
         setIsScreenSharing(true);
-        setActiveSession(prev => ({ ...prev, screenShareActive: true }));
-        logAdminAction('Real Screen Capture Started', 'User authorized browser getDisplayMedia stream', 'info');
+        setActiveSession((prev) => ({ ...prev, screenShareActive: true }));
+        emitWs({ type: 'screen:status', active: true });
 
         stream.getVideoTracks()[0].onended = () => {
           setScreenStream(null);
           setIsScreenSharing(false);
-          setActiveSession(prev => ({ ...prev, screenShareActive: false }));
-          logAdminAction('Screen Share Ended', 'User stopped browser display stream', 'info');
+          setActiveSession((prev) => ({ ...prev, screenShareActive: false }));
+          emitWs({ type: 'screen:frame', frame: null });
+          emitWs({ type: 'screen:status', active: false });
         };
       }
     } catch (err) {
@@ -363,12 +622,13 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const stopScreenShare = () => {
     if (screenStream) {
-      screenStream.getTracks().forEach(track => track.stop());
+      screenStream.getTracks().forEach((track) => track.stop());
       setScreenStream(null);
     }
     setIsScreenSharing(false);
-    setActiveSession(prev => ({ ...prev, screenShareActive: false }));
-    logAdminAction('Screen Share Toggled Off', 'Agent disabled active video broadcast stream', 'info');
+    setActiveSession((prev) => ({ ...prev, screenShareActive: false }));
+    emitWs({ type: 'screen:frame', frame: null });
+    emitWs({ type: 'screen:status', active: false });
   };
 
   const toggleScreenShare = () => {
@@ -376,309 +636,114 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       stopScreenShare();
     } else {
       setIsScreenSharing(true);
-      setActiveSession(prev => ({ ...prev, screenShareActive: true }));
-      logAdminAction('Simulated Screen Share Activated', 'Virtual Google Meet broadcast display active', 'info');
+      setActiveSession((prev) => ({ ...prev, screenShareActive: true }));
+      emitWs({ type: 'screen:status', active: true });
     }
   };
 
   const toggleVoiceCapture = () => {
     const nextState = !isVoiceCaptureActive;
     setIsVoiceCaptureActive(nextState);
-    setActiveSession(prev => ({ ...prev, voiceCaptureActive: nextState }));
-    logAdminAction(
-      nextState ? 'Voice Capture Resumed' : 'Voice Capture Muted',
-      `Meeting voice capture pipe ${nextState ? 'enabled' : 'disabled'}`,
-      nextState ? 'info' : 'warning'
-    );
+    setActiveSession((prev) => ({ ...prev, voiceCaptureActive: nextState }));
+    emitWs({ type: 'voice:status', active: nextState });
   };
 
   const toggleAudioSimulation = () => {
-    setIsSimulatingAudio(prev => !prev);
+    emitWs({ type: 'audio_sim:toggle' });
   };
 
-  // Add manual or simulated speech snippet
   const triggerManualTranscript = (text: string, speaker: 'client' | 'agent' = 'client') => {
-    const newSnippet: TranscriptSnippet = {
-      id: `t_${Date.now()}`,
-      speaker,
-      speakerName: speaker === 'client' ? 'Dr. Michael Chen (Client CTO)' : 'Alex Vance (User)',
-      text,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      confidence: 0.97,
-      sentiment: text.includes('?') ? 'inquisitive' : text.toLowerCase().includes('great') || text.toLowerCase().includes('agree') ? 'positive' : 'neutral',
-      highlightedKeywords: keywordTriggers.filter(kw => text.toLowerCase().includes(kw.toLowerCase()))
-    };
-
-    setTranscripts(prev => [...prev, newSnippet]);
-    setActiveSession(prev => ({ ...prev, transcriptsCount: prev.transcriptsCount + 1 }));
+    if (!text.trim()) return;
+    emitWs({ type: 'transcript:add', text: text.trim(), speaker });
   };
 
-  // Company member sends guidance message to user HUD
-  const sendWhisper = (content: string, priority: 'normal' | 'urgent' | 'highlight' = 'normal') => {
+  const sendWhisper = (content: string, _priority: 'normal' | 'urgent' | 'highlight' = 'normal') => {
     if (!content.trim()) return;
-    const newWhisper: WhisperMessage = {
-      id: `w_${Date.now()}`,
-      senderName: currentRole === 'admin' ? 'System Administrator' : 'Sarah Jenkins',
-      senderRole: currentRole === 'admin' ? 'admin' : 'company_member',
-      content: content.trim(),
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      priority,
-      readByUser: false
-    };
-
-    setWhispers(prev => [...prev, newWhisper]);
-    setActiveSession(prev => ({ ...prev, whispersCount: prev.whispersCount + 1 }));
-    playAlertTone();
-
-    logAdminAction(
-      'Whisper Transmitted',
-      `Guidance sent to user HUD: "${content.substring(0, 45)}${content.length > 45 ? '...' : ''}"`,
-      'info'
-    );
+    emitWs({ type: 'whisper:send', content: content.trim() });
   };
 
   const clearWhispers = () => {
-    setWhispers([]);
+    emitWs({ type: 'whisper:clear' });
   };
 
   const logAdminAction = (action: string, details: string, severity: 'info' | 'warning' | 'security' = 'info') => {
-    const newLog: AuditLog = {
-      id: `l_${Date.now()}`,
-      timestamp: new Date().toLocaleTimeString(),
-      actor: currentRole === 'admin' ? 'Admin Operator' : currentRole === 'company_member' ? 'Sarah Jenkins (Member)' : 'Alex Vance (User)',
-      role: currentRole,
-      action,
-      details,
-      severity
-    };
-    setAuditLogs(prev => [newLog, ...prev.slice(0, 49)]);
+    emitWs({ type: 'audit:log', action, details, severity });
   };
 
   const terminateSession = () => {
-    setActiveSession(prev => ({ ...prev, status: 'ended', screenShareActive: false, voiceCaptureActive: false }));
-    setIsScreenSharing(false);
-    setIsVoiceCaptureActive(false);
-    setIsSimulatingAudio(false);
-    logAdminAction('Session Force Terminated', 'Administrative override executed. All audio/screen pipes detached.', 'security');
+    emitWs({ type: 'admin:terminate_session' });
   };
 
   const resetWorkspace = () => {
-    setActiveSession(INITIAL_SESSION);
-    setWhispers(INITIAL_WHISPERS);
-    setTranscripts(INITIAL_TRANSCRIPTS);
-    setAuditLogs(INITIAL_LOGS);
-    setIsScreenSharing(true);
-    setIsVoiceCaptureActive(true);
-    setIsSimulatingAudio(true);
-    logAdminAction('Workspace State Restored', 'Reset session to initial benchmark state', 'info');
+    emitWs({ type: 'admin:reset_workspace' });
   };
 
   const addKeywordTrigger = (keyword: string) => {
-    if (keyword && !keywordTriggers.includes(keyword)) {
-      setKeywordTriggers(prev => [...prev, keyword]);
-      logAdminAction('Trigger Policy Added', `Added monitoring keyword rule: "${keyword}"`, 'info');
-    }
+    if (!keyword.trim()) return;
+    emitWs({ type: 'admin:add_keyword', keyword: keyword.trim() });
   };
 
   const removeKeywordTrigger = (keyword: string) => {
-    setKeywordTriggers(prev => prev.filter(k => k !== keyword));
-    logAdminAction('Trigger Policy Removed', `Removed monitoring keyword rule: "${keyword}"`, 'info');
+    emitWs({ type: 'admin:remove_keyword', keyword });
   };
 
-  // Realistic Google Meet speech script runner for demo simulation
-  useEffect(() => {
-    if (!isSimulatingAudio || !isVoiceCaptureActive || activeSession.status === 'ended') {
-      if (simulationTimerRef.current) clearInterval(simulationTimerRef.current);
-      return;
-    }
-
-    const conversationScript: Array<{ speaker: 'client' | 'agent'; text: string; delay: number }> = [
-      {
-        speaker: 'client',
-        text: "Could you walk through how your failover architecture operates if an AWS region suffers an outage?",
-        delay: 9000
-      },
-      {
-        speaker: 'agent',
-        text: "Certainly. We configure active-active multi-region clustering with automated DNS health checks and under 5-second RTO.",
-        delay: 11000
-      },
-      {
-        speaker: 'client',
-        text: "That sounds solid. Do you offer an enterprise volume discount if we onboard 2,500 seats across EMEA and APAC?",
-        delay: 10000
-      },
-      {
-        speaker: 'agent',
-        text: "Yes, for tiers above 1,000 seats our enterprise pricing schedule unlocks tier-3 discounting and dedicated TAM support.",
-        delay: 12000
-      },
-      {
-        speaker: 'client',
-        text: "Excellent. Can your engineering team provide a custom security addendum before our CISO review on Friday?",
-        delay: 10000
-      }
-    ];
-
-    const interval = setInterval(() => {
-      const step = simulationStepRef.current % conversationScript.length;
-      const item = conversationScript[step];
-      triggerManualTranscript(item.text, item.speaker);
-      simulationStepRef.current += 1;
-    }, 14000);
-
-    simulationTimerRef.current = interval as unknown as number;
-
-    return () => {
-      clearInterval(interval);
-    };
-  }, [isSimulatingAudio, isVoiceCaptureActive, activeSession.status]);
-
-  // Recording timer
-  useEffect(() => {
-    let timer: number | null = null;
-    if (isRecordingSession && activeSession.status === 'active') {
-      timer = window.setInterval(() => {
-        setRecordingDurationSec(prev => prev + 1);
-      }, 1000);
-    }
-    return () => {
-      if (timer) clearInterval(timer);
-    };
-  }, [isRecordingSession, activeSession.status]);
-
-  const sendRemoteInput = (text: string, type: 'type_text' | 'key_combo' | 'click' | 'hotkey' = 'type_text', targetApp: string = 'Active Window (Browser / CRM)') => {
-    if (!isRemoteInputAllowed) {
-      logAdminAction('Remote Input Blocked', 'Supervisor attempted remote typing but write permissions are revoked.', 'warning');
-      return;
-    }
-
-    const newEvent: RemoteInputEvent = {
-      id: `ri_${Date.now()}`,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-      senderName: currentRole === 'admin' ? 'Administrator' : 'Sarah Jenkins (Supervisor)',
-      type,
-      content: text,
-      targetApp
-    };
-
-    setRemoteInputs(prev => [newEvent, ...prev]);
-    logAdminAction('Remote Keystrokes Injected', `Typed directly into user PC [${targetApp}]: "${text}"`, 'info');
+  const sendRemoteInput = (
+    text: string,
+    type: 'type_text' | 'key_combo' | 'click' | 'hotkey' = 'type_text',
+    targetApp: string = 'Active Window (Browser / CRM)'
+  ) => {
+    if (!text) return;
+    emitWs({ type: 'remote:input', content: text, inputType: type, targetApp });
   };
 
   const toggleRemoteInputPermission = () => {
-    setIsRemoteInputAllowed(prev => {
-      const next = !prev;
-      logAdminAction('Remote Write Permission Changed', next ? 'Supervisor write access granted to user screen.' : 'Supervisor write access revoked by admin.', 'security');
-      if (!next) {
-        setIsRemoteMouseEnabled(false);
-      }
-      return next;
-    });
+    emitWs({ type: 'admin:toggle_remote_input' });
   };
 
   const toggleRemoteMouse = () => {
-    if (!isRemoteInputAllowed) {
-      logAdminAction('Remote Mouse Blocked', 'Cannot enable mouse control: Admin has restricted write access.', 'warning');
-      return;
-    }
-    setIsRemoteMouseEnabled(prev => {
-      const next = !prev;
-      logAdminAction(
-        'Remote Mouse Control Toggled',
-        next ? 'Company Member enabled hardware mouse pointer control.' : 'Company Member disabled remote mouse control.',
-        'security'
-      );
-      setLastRemoteAction(next ? '🖱️ Mouse Control ACTIVE (Moving/Clicking moves User Mouse)' : 'Mouse Control Disabled (View Only)');
-      return next;
-    });
+    emitWs({ type: 'remote:toggle_mouse' });
   };
 
   const sendRemoteMouseMove = (normX: number, normY: number) => {
     if (!isRemoteMouseEnabled || !isRemoteInputAllowed) return;
     setRemoteCursorPos({ x: normX, y: normY });
-    setLastRemoteAction(`Mouse Move ➔ (${Math.round(normX)}%, ${Math.round(normY)}%)`);
+    const now = Date.now();
+    if (now - lastMouseSentRef.current >= 45) {
+      lastMouseSentRef.current = now;
+      emitWs({ type: 'remote:mouse_move', x: normX, y: normY });
+    }
   };
 
   const sendRemoteMouseClick = (button: 'left' | 'right' | 'middle', normX?: number, normY?: number) => {
     if (!isRemoteMouseEnabled || !isRemoteInputAllowed) return;
-    const clickX = normX ?? (remoteCursorPos?.x ?? 50);
-    const clickY = normY ?? (remoteCursorPos?.y ?? 50);
-    const event: RemoteInputEvent = {
-      id: `rc_${Date.now()}`,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-      senderName: currentRole === 'admin' ? 'Administrator' : 'Sarah Jenkins (Supervisor)',
-      type: 'mouse_click',
-      content: `${button.toUpperCase()} Click at (${Math.round(clickX)}%, ${Math.round(clickY)}%)`,
-      targetApp: 'User Desktop Window',
-      x: clickX,
-      y: clickY,
-      button
-    };
-    setRemoteInputs(prev => [event, ...prev]);
-    setLastRemoteAction(`${button.toUpperCase()} Click executed on User PC`);
-    logAdminAction('Remote Mouse Click Injected', `Executed ${button} click at coordinates (${Math.round(clickX)}%, ${Math.round(clickY)}%)`, 'info');
+    emitWs({
+      type: 'remote:mouse_click',
+      button,
+      x: normX ?? remoteCursorPos?.x ?? 50,
+      y: normY ?? remoteCursorPos?.y ?? 50
+    });
   };
 
   const sendRemoteMouseScroll = (deltaY: number) => {
     if (!isRemoteMouseEnabled || !isRemoteInputAllowed) return;
-    const direction = deltaY > 0 ? 'Down' : 'Up';
-    setLastRemoteAction(`Mouse Wheel Scroll: ${direction}`);
+    emitWs({ type: 'remote:mouse_scroll', deltaY });
   };
 
   const sendRemoteHotkey = (hotkey: string) => {
-    if (!isRemoteInputAllowed) return;
-    const event: RemoteInputEvent = {
-      id: `rh_${Date.now()}`,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-      senderName: currentRole === 'admin' ? 'Administrator' : 'Sarah Jenkins (Supervisor)',
-      type: 'hotkey',
-      content: `System Hotkey: [${hotkey}]`,
-      targetApp: 'User Desktop Window'
-    };
-    setRemoteInputs(prev => [event, ...prev]);
-    setLastRemoteAction(`Hotkey Injected: ${hotkey}`);
-    logAdminAction('Remote Hotkey Injected', `Dispatched hotkey sequence [${hotkey}] to user desktop`, 'info');
+    if (!isRemoteInputAllowed || !hotkey) return;
+    emitWs({ type: 'remote:hotkey', hotkey });
   };
 
   const toggleSessionRecording = () => {
-    setIsRecordingSession(prev => {
-      const next = !prev;
-      logAdminAction('Session Recording State', next ? 'Full session capture & audio logging resumed.' : 'Session recording paused by administrator.', 'warning');
-      return next;
-    });
+    emitWs({ type: 'admin:toggle_recording' });
   };
 
   const saveCurrentSessionRecording = () => {
-    const minutes = Math.floor(recordingDurationSec / 60);
-    const seconds = recordingDurationSec % 60;
-    const durationStr = `${minutes}m ${seconds}s`;
-
-    const newRecord: RecordedSession = {
-      id: `rec_${Date.now().toString().slice(-5)}`,
-      sessionTitle: activeSession.meetingTitle,
-      userName: activeSession.userName,
-      userEmail: activeSession.userEmail,
-      supervisorName: activeSession.assignedMember,
-      meetingPlatform: activeSession.meetingPlatform,
-      duration: durationStr,
-      recordedAt: 'Just Now',
-      status: 'completed',
-      fileSize: `${(recordingDurationSec * 0.05).toFixed(1)} MB`,
-      transcripts: [...transcripts],
-      whispers: [...whispers],
-      remoteInputs: [...remoteInputs],
-      audioMinutes: Math.max(1, Math.round(recordingDurationSec / 60)),
-      wdaStealthEnforced: true,
-    };
-
-    setRecordedSessions(prev => [newRecord, ...prev]);
-    logAdminAction('Session Recording Finalized', `Archived full audio/screen/whisper session package (${durationStr})`, 'info');
+    emitWs({ type: 'admin:save_recording' });
   };
 
   const deleteRecordedSession = (id: string) => {
-    setRecordedSessions(prev => prev.filter(r => r.id !== id));
-    logAdminAction('Recording Deleted', `Deleted archived session recording #${id}`, 'warning');
+    emitWs({ type: 'admin:delete_recording', id });
   };
 
   return (
@@ -690,8 +755,12 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         whispers,
         transcripts,
         auditLogs,
+        onlineUsers,
+        wsConnected,
         isScreenSharing,
         screenStream,
+        remoteScreenFrame,
+        remoteScreenSender,
         startRealScreenShare,
         stopScreenShare,
         toggleScreenShare,
@@ -733,7 +802,7 @@ export const WorkspaceProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         recordingDurationSec,
         recordedSessions,
         saveCurrentSessionRecording,
-        deleteRecordedSession,
+        deleteRecordedSession
       }}
     >
       {children}

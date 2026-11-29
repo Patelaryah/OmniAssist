@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { useAuth } from '../context/AuthContext';
 import { UserRole } from '../types';
 import {
   Shield,
@@ -14,7 +15,9 @@ import {
   RotateCcw,
   Sparkles,
   Sliders,
-  Folder
+  Folder,
+  LogOut,
+  User as UserIcon
 } from 'lucide-react';
 
 interface HeaderProps {
@@ -32,6 +35,7 @@ export const Header: React.FC<HeaderProps> = ({
   isSplitView,
   setIsSplitView
 }) => {
+  const { userProfile, logout } = useAuth();
   const {
     currentRole,
     setCurrentRole,
@@ -41,7 +45,9 @@ export const Header: React.FC<HeaderProps> = ({
     toggleVoiceCapture,
     resetWorkspace,
     triggerManualTranscript,
-    activeSession
+    activeSession,
+    onlineUsers,
+    wsConnected
   } = useWorkspace();
 
   const [clientQuestionInput, setClientQuestionInput] = useState('');
@@ -92,54 +98,72 @@ export const Header: React.FC<HeaderProps> = ({
               </span>
             </div>
             <div className="flex items-center gap-2 text-xs text-slate-400">
-              <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-ping" />
+              <span className={`inline-block w-2 h-2 rounded-full ${wsConnected ? 'bg-emerald-500 animate-ping' : 'bg-amber-500'}`} />
               <span>Session: <strong className="text-slate-300">{activeSession.id}</strong></span>
               <span className="text-slate-600">•</span>
-              <span className="hidden sm:inline">{activeSession.meetingPlatform} Connected</span>
+              <span className="hidden sm:inline">
+                {wsConnected ? `${onlineUsers.length} PC${onlineUsers.length === 1 ? '' : 's'} Synced` : 'Reconnecting...'}
+              </span>
             </div>
           </div>
         </div>
 
-        {/* Role Switcher Tabs */}
-        <div className="flex items-center bg-slate-950/80 p-1 rounded-xl border border-slate-800 shadow-inner">
-          {roles.map(r => {
-            const isActive = currentRole === r.id && !isSplitView;
-            return (
-              <button
-                key={r.id}
-                onClick={() => {
-                  setIsSplitView(false);
-                  setCurrentRole(r.id);
-                }}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
-                  isActive
-                    ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/30'
-                    : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
-                }`}
-                title={r.desc}
-              >
-                {r.icon}
-                <span>{r.label}</span>
-              </button>
-            );
-          })}
+        {/* Role Switcher Tabs (Full switcher for Admin; locked workspace indicator for Member / Normal User) */}
+        {userProfile?.role === 'admin' ? (
+          <div className="flex items-center bg-slate-950/80 p-1 rounded-xl border border-slate-800 shadow-inner">
+            {roles.map(r => {
+              const isActive = currentRole === r.id && !isSplitView;
+              return (
+                <button
+                  key={r.id}
+                  onClick={() => {
+                    setIsSplitView(false);
+                    setCurrentRole(r.id);
+                  }}
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                    isActive
+                      ? 'bg-blue-600 text-white shadow-sm shadow-blue-500/30'
+                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+                  }`}
+                  title={r.desc}
+                >
+                  {r.icon}
+                  <span>{r.label}</span>
+                </button>
+              );
+            })}
 
-          <div className="w-[1px] h-4 bg-slate-800 mx-1" />
+            <div className="w-[1px] h-4 bg-slate-800 mx-1" />
 
-          {/* Dual Split view button */}
-          <button
-            onClick={() => setIsSplitView(!isSplitView)}
-            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
-              isSplitView
-                ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-500/30'
-                : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
-            }`}
-            title="Side-by-side view: Company Member & User HUD"
-          >
-            <Columns className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">Live Split View</span>
-          </button>
-        </div>
+            {/* Dual Split view button */}
+            <button
+              onClick={() => setIsSplitView(!isSplitView)}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                isSplitView
+                  ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-500/30'
+                  : 'text-slate-400 hover:text-slate-200 hover:bg-slate-900'
+              }`}
+              title="Side-by-side view: Company Member & User HUD"
+            >
+              <Columns className="w-3.5 h-3.5" />
+              <span className="hidden md:inline">Live Split View</span>
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2 bg-slate-950/80 px-3 py-1.5 rounded-xl border border-slate-800 text-xs font-medium">
+            {userProfile?.role === 'company_member' ? (
+              <>
+                <UserCheck className="w-4 h-4 text-blue-400" />
+                <span className="text-blue-200">Company Member Workspace</span>
+              </>
+            ) : (
+              <>
+                <Eye className="w-4 h-4 text-emerald-400" />
+                <span className="text-emerald-200">Normal User (HUD) Workspace</span>
+              </>
+            )}
+          </div>
+        )}
 
         {/* Global Toolbar & Stream Status */}
         <div className="flex items-center gap-2">
@@ -270,6 +294,46 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <RotateCcw className="w-4 h-4" />
           </button>
+
+          {/* User Profile & Sign Out */}
+          {userProfile && (
+            <div className="flex items-center gap-2 pl-2 border-l border-slate-800">
+              <div className="flex items-center gap-2 bg-slate-950/70 border border-slate-800/90 rounded-xl px-2.5 py-1.5 shadow-inner">
+                <div className="w-6 h-6 rounded-lg bg-gradient-to-tr from-blue-600 to-indigo-600 flex items-center justify-center text-white text-[11px] font-bold shadow-sm">
+                  {userProfile.displayName ? userProfile.displayName.charAt(0).toUpperCase() : <UserIcon className="w-3.5 h-3.5" />}
+                </div>
+                <div className="hidden xl:block text-left">
+                  <div className="text-xs font-semibold text-slate-200 leading-tight max-w-[140px] truncate">
+                    {userProfile.displayName}
+                  </div>
+                  <div className="text-[10px] text-slate-400 leading-none mt-0.5 font-mono truncate max-w-[140px]">
+                    ID: {userProfile.loginId || userProfile.email}
+                  </div>
+                </div>
+                <span className={`text-[9px] font-bold uppercase px-1.5 py-0.5 rounded border leading-none ${
+                  userProfile.role === 'admin'
+                    ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                    : userProfile.role === 'company_member'
+                    ? 'bg-blue-500/20 text-blue-300 border-blue-500/30'
+                    : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                }`}>
+                  {userProfile.role === 'admin' ? 'ADMIN' : userProfile.role === 'company_member' ? 'MEMBER' : 'USER'}
+                </span>
+              </div>
+
+              <button
+                onClick={() => {
+                  setIsSplitView(false);
+                  logout();
+                }}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 transition shadow-sm"
+                title="Sign out of enterprise session"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Sign Out</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </header>

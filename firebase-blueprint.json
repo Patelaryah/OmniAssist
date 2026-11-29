@@ -1,0 +1,63 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User account profile and role information",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique user ID" },
+        "loginId": { "type": "string", "description": "Admin-assigned login ID" },
+        "email": { "type": "string", "format": "email", "description": "User email address" },
+        "displayName": { "type": "string", "description": "Full name or alias" },
+        "role": { "type": "string", "enum": ["admin", "company_member", "user"], "description": "System role" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Account creation timestamp" },
+        "lastLoginAt": { "type": "string", "format": "date-time", "description": "Last login timestamp" }
+      },
+      "required": ["id", "email", "role"]
+    },
+    "SessionRecord": {
+      "title": "SessionRecord",
+      "description": "Enterprise assistance and coaching session",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique session ID" },
+        "userId": { "type": "string", "description": "Agent user ID" },
+        "userName": { "type": "string", "description": "Agent name" },
+        "assignedMember": { "type": "string", "description": "Company member assigned" },
+        "meetingTitle": { "type": "string", "description": "Meeting or call title" },
+        "status": { "type": "string", "enum": ["active", "ended", "terminated"], "description": "Session status" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Creation time" }
+      },
+      "required": ["id", "userId", "status"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Security and governance audit trail event",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique log event ID" },
+        "timestamp": { "type": "string", "description": "Event timestamp" },
+        "actor": { "type": "string", "description": "Actor email or username" },
+        "role": { "type": "string", "description": "Actor role" },
+        "action": { "type": "string", "description": "Action performed" },
+        "details": { "type": "string", "description": "Event details" },
+        "severity": { "type": "string", "enum": ["info", "warning", "security"], "description": "Log severity" }
+      },
+      "required": ["id", "timestamp", "actor", "action"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Registered user profile documents"
+    },
+    "/sessions/{sessionId}": {
+      "schema": "SessionRecord",
+      "description": "Active and past sessions"
+    },
+    "/auditLogs/{logId}": {
+      "schema": "AuditLog",
+      "description": "Audit trail log records"
+    }
+  }
+}

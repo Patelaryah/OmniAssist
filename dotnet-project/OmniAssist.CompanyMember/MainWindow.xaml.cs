@@ -127,15 +127,13 @@ namespace OmniAssist.CompanyMember
             if (string.IsNullOrEmpty(message)) return;
 
             string priority = "normal";
-            if (RadioHighlight.IsChecked == true) priority = "highlight";
-            else if (RadioUrgent.IsChecked == true) priority = "urgent";
 
             if (_hubConnection != null && _hubConnection.State == ConnectionState.Connected && _hubProxy != null)
             {
                 try
                 {
                     await _hubProxy.Invoke("SendWhisper", "", message, priority);
-                    LastActionText.Text = string.Format("Beamed ({0}) prompt: \"{1}\"", priority.ToUpper(), message);
+                    LastActionText.Text = string.Format("Beamed prompt to HUD: \"{0}\"", message);
                     WhisperInputBox.Clear();
                 }
                 catch (Exception ex)
@@ -149,9 +147,36 @@ namespace OmniAssist.CompanyMember
             }
         }
 
-        private async void RemoteWrite_Click(object sender, RoutedEventArgs e)
+        private void ToggleRemoteTypeBar_Click(object sender, RoutedEventArgs e)
         {
-            string text = WhisperInputBox.Text.Trim();
+            if (RemoteTypeBar.Visibility == Visibility.Visible)
+            {
+                RemoteTypeBar.Visibility = Visibility.Collapsed;
+            }
+            else
+            {
+                RemoteTypeBar.Visibility = Visibility.Visible;
+                DirectTypeInputBox.Focus();
+            }
+        }
+
+        private async void DirectRemoteInject_Click(object sender, RoutedEventArgs e)
+        {
+            await ExecuteDirectRemoteInject();
+        }
+
+        private async void DirectTypeInputBox_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                e.Handled = true;
+                await ExecuteDirectRemoteInject();
+            }
+        }
+
+        private async Task ExecuteDirectRemoteInject()
+        {
+            string text = DirectTypeInputBox.Text;
             if (string.IsNullOrEmpty(text)) return;
 
             if (_hubConnection != null && _hubConnection.State == ConnectionState.Connected && _hubProxy != null)
@@ -159,17 +184,105 @@ namespace OmniAssist.CompanyMember
                 try
                 {
                     await _hubProxy.Invoke("SendRemoteInput", text, "Active Application");
-                    LastActionText.Text = string.Format("Remote Injected to user PC: \"{0}\"", text);
-                    WhisperInputBox.Clear();
+                    LastActionText.Text = string.Format("Direct Injected to User PC: \"{0}\"", text);
+                    DirectTypeInputBox.Clear();
                 }
                 catch (Exception ex)
                 {
-                    LastActionText.Text = "Remote write failed: " + ex.Message;
+                    LastActionText.Text = "Direct inject failed: " + ex.Message;
                 }
             }
             else
             {
                 LastActionText.Text = "Not connected to server.";
+            }
+        }
+
+        // Direct text input captured from physical keyboard when screen mirror is focused
+        private async void ScreenMirrorImage_PreviewTextInput(object sender, TextCompositionEventArgs e)
+        {
+            if (!_isRemoteMouseEnabled) return;
+            if (_hubConnection == null || _hubConnection.State != ConnectionState.Connected || _hubProxy == null) return;
+            if (string.IsNullOrEmpty(e.Text)) return;
+
+            e.Handled = true;
+            try
+            {
+                await _hubProxy.Invoke("SendRemoteInput", e.Text, "Active Application");
+                LastActionText.Text = string.Format("Typed into PC: \"{0}\"", e.Text);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("Screen text send error: " + ex.Message);
+            }
+        }
+
+        // Direct navigation keys & hotkeys when screen mirror is focused
+        private async void ScreenMirrorImage_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (!_isRemoteMouseEnabled) return;
+            if (_hubConnection == null || _hubConnection.State != ConnectionState.Connected || _hubProxy == null) return;
+
+            string hotkey = null;
+            if (Keyboard.IsKeyDown(Key.LeftCtrl) || Keyboard.IsKeyDown(Key.RightCtrl))
+            {
+                if (e.Key == Key.C) hotkey = "CTRL+C";
+                else if (e.Key == Key.V) hotkey = "CTRL+V";
+                else if (e.Key == Key.A) hotkey = "CTRL+A";
+                else if (e.Key == Key.Z) hotkey = "CTRL+Z";
+                else if (e.Key == Key.S) hotkey = "CTRL+S";
+            }
+            else
+            {
+                if (e.Key == Key.Back) hotkey = "BACKSPACE";
+                else if (e.Key == Key.Enter) hotkey = "ENTER";
+                else if (e.Key == Key.Tab) hotkey = "TAB";
+                else if (e.Key == Key.Escape) hotkey = "ESCAPE";
+                else if (e.Key == Key.Delete) hotkey = "DELETE";
+                else if (e.Key == Key.Left) hotkey = "LEFT";
+                else if (e.Key == Key.Right) hotkey = "RIGHT";
+                else if (e.Key == Key.Up) hotkey = "UP";
+                else if (e.Key == Key.Down) hotkey = "DOWN";
+            }
+
+            if (hotkey != null)
+            {
+                e.Handled = true;
+                try
+                {
+                    await _hubProxy.Invoke("SendRemoteInput", "HOTKEY:" + hotkey, "Active Application");
+                    LastActionText.Text = string.Format("Remote Key Sent: {0}", hotkey);
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine("Hotkey send error: " + ex.Message);
+                }
+            }
+        }
+
+        // Quick Remote Hotkeys Handlers
+        private async void HotkeyWinR_Click(object sender, RoutedEventArgs e) => await SendRemoteHotkeyDirect("WIN+R");
+        private async void HotkeyWinD_Click(object sender, RoutedEventArgs e) => await SendRemoteHotkeyDirect("WIN+D");
+        private async void HotkeyCtrlC_Click(object sender, RoutedEventArgs e) => await SendRemoteHotkeyDirect("CTRL+C");
+        private async void HotkeyCtrlV_Click(object sender, RoutedEventArgs e) => await SendRemoteHotkeyDirect("CTRL+V");
+        private async void HotkeyCtrlA_Click(object sender, RoutedEventArgs e) => await SendRemoteHotkeyDirect("CTRL+A");
+        private async void HotkeyTab_Click(object sender, RoutedEventArgs e) => await SendRemoteHotkeyDirect("TAB");
+        private async void HotkeyEsc_Click(object sender, RoutedEventArgs e) => await SendRemoteHotkeyDirect("ESC");
+        private async void HotkeyEnter_Click(object sender, RoutedEventArgs e) => await SendRemoteHotkeyDirect("ENTER");
+
+        private async Task SendRemoteHotkeyDirect(string combo)
+        {
+            if (_hubConnection != null && _hubConnection.State == ConnectionState.Connected && _hubProxy != null)
+            {
+                try
+                {
+                    await _hubProxy.Invoke("SendRemoteInput", "HOTKEY:" + combo, "Active Application");
+                    LastActionText.Text = string.Format("Executed Remote Hotkey: {0}", combo);
+                }
+                catch (Exception ex)
+                {
+                    LastActionText.Text = "Hotkey failed: " + ex.Message;
+                }
             }
         }
 
@@ -184,7 +297,8 @@ namespace OmniAssist.CompanyMember
                 ToggleRemoteMouseButton.Content = "🖱️ Remote Mouse: ENABLED";
                 ToggleRemoteMouseButton.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(16, 185, 129));
                 ToggleRemoteMouseButton.Foreground = System.Windows.Media.Brushes.White;
-                LastActionText.Text = "Remote Mouse ENABLED • Moving and clicking controls User PC";
+                LastActionText.Text = "Remote Mouse ENABLED • Click on screen mirror to click or type into User PC";
+                ScreenMirrorImage.Focus();
             }
             else
             {
@@ -228,6 +342,7 @@ namespace OmniAssist.CompanyMember
 
         private async void ScreenMirrorImage_MouseDown(object sender, MouseButtonEventArgs e)
         {
+            ScreenMirrorImage.Focus();
             if (!_isRemoteMouseEnabled) return;
             if (_hubConnection == null || _hubConnection.State != ConnectionState.Connected || _hubProxy == null) return;
 
@@ -266,25 +381,21 @@ namespace OmniAssist.CompanyMember
         private void PresetSOC2_Click(object sender, RoutedEventArgs e)
         {
             WhisperInputBox.Text = "Highlight our SOC2 Type II compliance and bring-your-own-key KMS integration.";
-            RadioUrgent.IsChecked = true;
         }
 
         private void PresetDiscount_Click(object sender, RoutedEventArgs e)
         {
             WhisperInputBox.Text = "Mention we can offer a 15% annual contract discount if signed before end of quarter.";
-            RadioHighlight.IsChecked = true;
         }
 
         private void PresetEU_Click(object sender, RoutedEventArgs e)
         {
             WhisperInputBox.Text = "Confirm data never leaves the Frankfurt/Dublin AWS availability zones.";
-            RadioNormal.IsChecked = true;
         }
 
         private void PresetTimeline_Click(object sender, RoutedEventArgs e)
         {
             WhisperInputBox.Text = "Ask who the key stakeholders are for final procurement sign-off by Friday.";
-            RadioNormal.IsChecked = true;
         }
 
         protected override void OnClosed(EventArgs e)

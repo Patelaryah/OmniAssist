@@ -78,3 +78,32 @@ export interface RecordedSession {
   audioMinutes: number;
   wdaStealthEnforced: boolean;
 }
+
+export interface ManagedAccount {
+  id: string;
+  loginId: string;
+  displayName: string;
+  email: string;
+  role: UserRole;
+  status: 'active' | 'suspended';
+  createdAt: string;
+  createdBy: string;
+  isRootAdmin?: boolean;
+}
+
+export interface IssuedCredential {
+  id: string;
+  loginId: string;
+  displayName: string;
+  role: UserRole;
+  password: string;
+}
+
+export interface OnlineParticipant {
+  clientId: string;
+  uid: string;
+  loginId: string;
+  displayName: string;
+  role: UserRole;
+  connectedAt: string;
+}

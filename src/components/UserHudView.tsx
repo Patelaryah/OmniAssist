@@ -19,18 +19,25 @@ import {
   CheckCircle,
   HelpCircle,
   Keyboard,
-  MousePointer
+  MousePointer,
+  Share2,
+  Wifi
 } from 'lucide-react';
 
 export const UserHudView: React.FC = () => {
   const {
     activeSession,
     isScreenSharing,
+    screenStream,
+    startRealScreenShare,
+    stopScreenShare,
     toggleScreenShare,
     isVoiceCaptureActive,
     toggleVoiceCapture,
     whispers,
     transcripts,
+    onlineUsers,
+    wsConnected,
     hudOpacity,
     setHudOpacity,
     hudPosition,
@@ -73,8 +80,16 @@ export const UserHudView: React.FC = () => {
                 <span className="ml-2 font-mono text-[11px] text-slate-300">Google Meet - {activeSession.meetingTitle}</span>
               </div>
               <div className="flex items-center gap-2 text-[11px]">
+                <span className={`px-2 py-0.5 rounded border flex items-center gap-1 font-mono ${
+                  wsConnected
+                    ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                    : 'bg-slate-800 text-slate-400 border-slate-700'
+                }`}>
+                  <Wifi className="w-3 h-3" />
+                  <span>{onlineUsers.length} PC{onlineUsers.length === 1 ? '' : 's'} Connected</span>
+                </span>
                 <span className="px-2 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30">
-                  You are sharing your screen
+                  {screenStream ? 'Broadcasting Real PC Screen' : 'You are sharing your screen'}
                 </span>
               </div>
             </div>
@@ -126,9 +141,20 @@ export const UserHudView: React.FC = () => {
             </div>
 
             {/* Meet bottom controls */}
-            <div className="bg-slate-950 border-t border-slate-800 px-6 py-3 flex items-center justify-between text-xs text-slate-400">
+            <div className="bg-slate-950 border-t border-slate-800 px-6 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
               <span className="text-slate-300 font-medium">11:22 AM | qxw-mtpr-yvb</span>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={screenStream ? stopScreenShare : startRealScreenShare}
+                  className={`px-3 py-1.5 rounded-lg font-medium text-xs flex items-center gap-1.5 transition ${
+                    screenStream
+                      ? 'bg-rose-600 hover:bg-rose-500 text-white'
+                      : 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-md shadow-emerald-900/30'
+                  }`}
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>{screenStream ? 'Stop Real PC Screen' : 'Share Real PC Screen to Supervisor'}</span>
+                </button>
                 <button
                   onClick={toggleScreenShare}
                   className={`px-3 py-1.5 rounded-lg font-medium text-xs flex items-center gap-1.5 ${
@@ -136,11 +162,11 @@ export const UserHudView: React.FC = () => {
                   }`}
                 >
                   <Tv className="w-3.5 h-3.5" />
-                  <span>{isScreenSharing ? 'Stop Screen Share' : 'Share Screen to Member'}</span>
+                  <span>{isScreenSharing ? 'Stop Simulated Feed' : 'Enable Simulated Feed'}</span>
                 </button>
               </div>
               <div className="text-[11px] text-slate-400">
-                Notice: The OmniAssist HUD below floats unobtrusively on your screen.
+                Notice: Incoming guidance prompts from Company Member appear automatically in your HUD.
               </div>
             </div>
           </div>
@@ -382,36 +408,17 @@ export const UserHudView: React.FC = () => {
                     </div>
                   ) : (
                     whispers.slice(-5).map((w) => {
-                      const isUrgent = w.priority === 'urgent';
-                      const isHighlight = w.priority === 'highlight';
                       return (
                         <div
                           key={w.id}
-                          className={`p-3 rounded-xl border text-xs shadow-lg transition-all ${
-                            isUrgent
-                              ? 'bg-gradient-to-r from-rose-950/80 to-slate-900 border-rose-500/60 ring-1 ring-rose-500/30'
-                              : isHighlight
-                              ? 'bg-gradient-to-r from-amber-950/60 to-slate-900 border-amber-500/50'
-                              : 'bg-slate-900/90 border-slate-800 text-slate-200'
-                          }`}
+                          className="p-3 rounded-xl border border-slate-800 bg-slate-900/90 text-xs shadow-md transition-all"
                         >
                           <div className="flex items-center justify-between mb-1.5">
-                            <div className="flex items-center gap-1.5">
-                              {isUrgent ? (
-                                <span className="px-1.5 py-0.2 rounded bg-rose-500 text-white font-bold text-[9px] uppercase tracking-wider">
-                                  URGENT
-                                </span>
-                              ) : isHighlight ? (
-                                <span className="px-1.5 py-0.2 rounded bg-amber-500 text-slate-950 font-bold text-[9px] uppercase tracking-wider">
-                                  KEY CUE
-                                </span>
-                              ) : null}
-                              <span className="font-semibold text-xs text-blue-300">{w.senderName}</span>
-                            </div>
+                            <span className="font-semibold text-xs text-blue-300">{w.senderName}</span>
                             <span className="text-[10px] text-slate-400 font-mono">{w.timestamp}</span>
                           </div>
 
-                          <p className="text-xs font-medium leading-relaxed text-slate-100">
+                          <p className="text-xs font-normal leading-relaxed text-slate-200">
                             {w.content}
                           </p>
                         </div>

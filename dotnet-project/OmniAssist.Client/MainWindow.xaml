@@ -59,10 +59,10 @@
                             <Border Background="#1E293B" BorderBrush="#334155" BorderThickness="1" CornerRadius="10" Padding="10" Margin="0,0,0,8">
                                 <StackPanel>
                                     <DockPanel Margin="0,0,0,4">
-                                        <TextBlock Text="{Binding SenderName}" FontWeight="Bold" Foreground="#60A5FA" FontSize="11"/>
+                                        <TextBlock Text="{Binding SenderName}" FontWeight="Bold" Foreground="#60A5FA" FontSize="11" DockPanel.Dock="Left"/>
                                         <TextBlock Text="{Binding Timestamp}" Foreground="#94A3B8" FontSize="10" HorizontalAlignment="Right"/>
                                     </DockPanel>
-                                    <TextBlock Text="{Binding Content}" Foreground="#F8FAFC" FontSize="12" TextWrapping="Wrap" LineHeight="16" FontWeight="Medium"/>
+                                    <TextBlock Text="{Binding Content}" Foreground="#F8FAFC" FontSize="12" TextWrapping="Wrap" LineHeight="16" FontWeight="Normal"/>
                                 </StackPanel>
                             </Border>
                         </DataTemplate>

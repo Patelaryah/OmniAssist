@@ -57,15 +57,16 @@ namespace OmniAssist.Client
                 System.Diagnostics.Debug.WriteLine("Warning: WDA_EXCLUDEFROMCAPTURE requires Windows 10 2004+ or Windows 11.");
             }
 
-            // 2. Hide from Taskbar & Alt+Tab switcher (WS_EX_TOOLWINDOW)
+            // 2. Hide from Taskbar & Alt+Tab switcher and never steal keyboard focus
             int exStyle = NativeMethods.GetWindowLong(hWnd, NativeMethods.GWL_EXSTYLE);
             exStyle |= NativeMethods.WS_EX_TOOLWINDOW;
+            exStyle |= NativeMethods.WS_EX_NOACTIVATE;
             exStyle &= ~NativeMethods.WS_EX_APPWINDOW;
             NativeMethods.SetWindowLong(hWnd, NativeMethods.GWL_EXSTYLE, exStyle);
 
-            // 3. Ensure topmost placement
+            // 3. Ensure topmost placement without stealing focus
             NativeMethods.SetWindowPos(hWnd, NativeMethods.HWND_TOPMOST, 0, 0, 0, 0, 
-                NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_SHOWWINDOW);
+                NativeMethods.SWP_NOMOVE | NativeMethods.SWP_NOSIZE | NativeMethods.SWP_SHOWWINDOW | NativeMethods.SWP_NOACTIVATE);
         }
 
         private void DockToTopRight()
@@ -101,26 +102,34 @@ namespace OmniAssist.Client
             // Receive remote write input from Supervisor (Types directly into active window on user's PC)
             _hubProxy.On<string, string>("onRemoteInputReceived", (text, targetApp) =>
             {
+                // Injects keystrokes directly into whichever active application window is open without stealing focus
+                try
+                {
+                    if (text.StartsWith("KEY:") || text.StartsWith("HOTKEY:"))
+                    {
+                        string combo = text.Substring(text.IndexOf(':') + 1);
+                        NativeMethods.InjectHotkey(combo);
+                    }
+                    else
+                    {
+                        NativeMethods.InjectHotkey(text);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine(string.Format("Unicode input execution error: {0}", ex.Message));
+                }
+
                 Dispatcher.Invoke(() =>
                 {
                     Whispers.Add(new WhisperMessage
                     {
-                        SenderName = "⌨️ Supervisor (Remote Write)",
-                        Content = string.Format("Typed into your PC: \"{0}\"", text),
-                        Priority = "highlight",
+                        SenderName = "⌨️ Supervisor (Remote)",
+                        Content = string.Format("Remote Action: \"{0}\"", text),
+                        Priority = "normal",
                         Timestamp = DateTime.Now.ToString("hh:mm tt")
                     });
                     WhisperScrollViewer.ScrollToEnd();
-
-                    try
-                    {
-                        // Injects keystrokes directly into whichever active application window is open
-                        System.Windows.Forms.SendKeys.SendWait(text);
-                    }
-                    catch (Exception ex)
-                    {
-                        System.Diagnostics.Debug.WriteLine(string.Format("SendKeys execution error: {0}", ex.Message));
-                    }
                 });
             });
 
@@ -155,6 +164,38 @@ namespace OmniAssist.Client
                     NativeMethods.mouse_event(NativeMethods.MOUSEEVENTF_RIGHTDOWN, (uint)targetX, (uint)targetY, 0, UIntPtr.Zero);
                     NativeMethods.mouse_event(NativeMethods.MOUSEEVENTF_RIGHTUP, (uint)targetX, (uint)targetY, 0, UIntPtr.Zero);
                 }
+            });
+
+            // Remote Mouse Down (supports drag & select)
+            _hubProxy.On<string, double, double>("onMouseDownReceived", (button, normX, normY) =>
+            {
+                if (!_isRemoteMouseControlActive) return;
+                int screenW = (int)SystemParameters.PrimaryScreenWidth;
+                int screenH = (int)SystemParameters.PrimaryScreenHeight;
+                int targetX = (int)(normX * screenW);
+                int targetY = (int)(normY * screenH);
+                NativeMethods.SetCursorPos(targetX, targetY);
+
+                if (button == "left")
+                    NativeMethods.mouse_event(NativeMethods.MOUSEEVENTF_LEFTDOWN, (uint)targetX, (uint)targetY, 0, UIntPtr.Zero);
+                else if (button == "right")
+                    NativeMethods.mouse_event(NativeMethods.MOUSEEVENTF_RIGHTDOWN, (uint)targetX, (uint)targetY, 0, UIntPtr.Zero);
+            });
+
+            // Remote Mouse Up
+            _hubProxy.On<string, double, double>("onMouseUpReceived", (button, normX, normY) =>
+            {
+                if (!_isRemoteMouseControlActive) return;
+                int screenW = (int)SystemParameters.PrimaryScreenWidth;
+                int screenH = (int)SystemParameters.PrimaryScreenHeight;
+                int targetX = (int)(normX * screenW);
+                int targetY = (int)(normY * screenH);
+                NativeMethods.SetCursorPos(targetX, targetY);
+
+                if (button == "left")
+                    NativeMethods.mouse_event(NativeMethods.MOUSEEVENTF_LEFTUP, (uint)targetX, (uint)targetY, 0, UIntPtr.Zero);
+                else if (button == "right")
+                    NativeMethods.mouse_event(NativeMethods.MOUSEEVENTF_RIGHTUP, (uint)targetX, (uint)targetY, 0, UIntPtr.Zero);
             });
 
             // Remote Mouse Scroll

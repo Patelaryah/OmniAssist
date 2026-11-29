@@ -92,68 +92,28 @@ namespace OmniAssist.Admin
             }
         }
 
-        // Broadcast urgent prompt to all agents on calls
-        private async void BroadcastAlert_Click(object sender, RoutedEventArgs e)
-        {
-            string message = BroadcastInputBox.Text.Trim();
-            if (string.IsNullOrEmpty(message)) return;
-
-            if (_hubConnection != null && _hubConnection.State == ConnectionState.Connected && _hubProxy != null)
-            {
-                try
-                {
-                    await _hubProxy.Invoke("SendWhisper", "", message, "urgent");
-                    LastAdminActionText.Text = "Broadcasted emergency whisper to all agent HUDs.";
-
-                    AuditEvents.Insert(0, new AuditEvent
-                    {
-                        Timestamp = DateTime.Now.ToString("T"),
-                        Actor = "Admin",
-                        Role = "admin",
-                        Action = "Broadcast Dispatched",
-                        Details = message
-                    });
-                }
-                catch (Exception ex)
-                {
-                    LastAdminActionText.Text = "Broadcast failed: " + ex.Message;
-                }
-            }
-        }
-
-        // Terminate active session
-        private async void ForceTerminate_Click(object sender, RoutedEventArgs e)
+        // Terminate active session (Admin compliance termination - does not whisper messages to user)
+        private void ForceTerminate_Click(object sender, RoutedEventArgs e)
         {
             var result = MessageBox.Show(
-                "Are you sure you want to force terminate Session #84920? This will close the user HUD and disconnect the supervisory coaching stream.",
+                "Are you sure you want to force terminate Session #84920? This will close the session and disconnect the supervisory coaching stream.",
                 "Confirm Session Termination",
                 MessageBoxButton.YesNo,
                 MessageBoxImage.Warning);
 
             if (result == MessageBoxResult.Yes)
             {
-                if (_hubConnection != null && _hubConnection.State == ConnectionState.Connected && _hubProxy != null)
-                {
-                    try
-                    {
-                        await _hubProxy.Invoke("SendWhisper", "", "ADMIN ALERT: This session has been terminated by corporate compliance.", "urgent");
-                        LastAdminActionText.Text = "Session force-terminated.";
-                        ActiveAgentsCount.Text = "0 Active";
+                LastAdminActionText.Text = "Session force-terminated by Compliance.";
+                ActiveAgentsCount.Text = "0 Active";
 
-                        AuditEvents.Insert(0, new AuditEvent
-                        {
-                            Timestamp = DateTime.Now.ToString("T"),
-                            Actor = "Admin",
-                            Role = "admin",
-                            Action = "Session Force Terminated",
-                            Details = "Session #84920 terminated by administrator"
-                        });
-                    }
-                    catch (Exception ex)
-                    {
-                        LastAdminActionText.Text = "Termination error: " + ex.Message;
-                    }
-                }
+                AuditEvents.Insert(0, new AuditEvent
+                {
+                    Timestamp = DateTime.Now.ToString("T"),
+                    Actor = "Admin",
+                    Role = "admin",
+                    Action = "Session Force Terminated",
+                    Details = "Session #84920 terminated by administrator audit authority"
+                });
             }
         }
 

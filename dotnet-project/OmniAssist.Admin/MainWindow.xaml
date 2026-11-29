@@ -136,15 +136,17 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Broadcast Emergency Alert -->
-                    <Border Grid.Row="2" Background="#18181B" BorderBrush="#27272A" BorderThickness="1" CornerRadius="8" Padding="12">
+                    <!-- Segregation of Duties Policy Card: Admin Cannot Send Messages -->
+                    <Border Grid.Row="2" Background="#111827" BorderBrush="#1F2937" BorderThickness="1" CornerRadius="8" Padding="12">
                         <StackPanel>
-                            <TextBlock Text="📢 Broadcast High-Priority Whisper to All Active HUDs" FontWeight="Bold" Foreground="#F1F5F9" FontSize="11.5" Margin="0,0,0,6"/>
-                            <TextBox x:Name="BroadcastInputBox" Background="#09090B" Foreground="#F8FAFC" BorderBrush="#3F3F46" BorderThickness="1" 
-                                     Padding="8,6" TextWrapping="Wrap" Height="50" FontSize="11.5" Margin="0,0,0,8" 
-                                     Text="All Agents: Mandatory SOC2 disclosure must be mentioned before quoting enterprise tier."/>
-                            <Button Content="Broadcast Urgent Prompt to All Agents ➔" Background="#4F46E5" Foreground="#FFFFFF" FontWeight="Bold" 
-                                    Padding="12,6" BorderThickness="0" Cursor="Hand" Click="BroadcastAlert_Click"/>
+                            <DockPanel Margin="0,0,0,6">
+                                <TextBlock Text="🛡️ Compliance Policy: Read-Only Governance" FontWeight="Bold" Foreground="#F3F4F6" FontSize="11.5"/>
+                                <Border Background="#1F2937" CornerRadius="4" Padding="5,1" DockPanel.Dock="Right" HorizontalAlignment="Right">
+                                    <TextBlock Text="MESSAGING RESTRICTED" Foreground="#9CA3AF" FontSize="8.5" FontWeight="Bold"/>
+                                </Border>
+                            </DockPanel>
+                            <TextBlock Text="Administrators have auditing and compliance vault access only. Direct messaging or whispering to agents is restricted to active Company Members to maintain strict segregation of duties." 
+                                       Foreground="#9CA3AF" FontSize="11" TextWrapping="Wrap" LineHeight="16"/>
                         </StackPanel>
                     </Border>
                 </Grid>

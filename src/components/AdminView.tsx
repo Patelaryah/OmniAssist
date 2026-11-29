@@ -1,21 +1,19 @@
 import React, { useState } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { RecordedSession } from '../types';
+import { useAuth } from '../context/AuthContext';
+import { IssuedCredential, ManagedAccount, RecordedSession, UserRole } from '../types';
 import {
   Shield,
   Activity,
-  AlertTriangle,
   Users,
   Tv,
   Mic,
-  Sliders,
   Download,
   Trash2,
   Plus,
   RefreshCw,
   PowerOff,
   CheckCircle,
-  FileText,
   Video,
   Play,
   Disc,
@@ -23,9 +21,17 @@ import {
   X,
   Lock,
   Unlock,
-  Clock,
   Database,
-  MousePointer
+  MousePointer,
+  UserPlus,
+  KeyRound,
+  Copy,
+  Check,
+  Eye,
+  EyeOff,
+  UserCheck,
+  Ban,
+  Wifi
 } from 'lucide-react';
 
 export const AdminView: React.FC = () => {
@@ -34,11 +40,11 @@ export const AdminView: React.FC = () => {
     terminateSession,
     resetWorkspace,
     auditLogs,
+    onlineUsers,
+    wsConnected,
     keywordTriggers,
     addKeywordTrigger,
     removeKeywordTrigger,
-    whispers,
-    transcripts,
     isRemoteInputAllowed,
     toggleRemoteInputPermission,
     isRemoteMouseEnabled,
@@ -49,13 +55,129 @@ export const AdminView: React.FC = () => {
     recordedSessions,
     toggleSessionRecording,
     saveCurrentSessionRecording,
-    deleteRecordedSession
+    deleteRecordedSession,
+    logAdminAction
   } = useWorkspace();
+
+  const {
+    userProfile,
+    managedAccounts,
+    createManagedAccount,
+    updateManagedAccountPassword,
+    toggleManagedAccountStatus,
+    deleteManagedAccount
+  } = useAuth();
 
   const [newKeyword, setNewKeyword] = useState('');
   const [filterSeverity, setFilterSeverity] = useState<'all' | 'info' | 'warning' | 'security'>('all');
   const [selectedSessionToInspect, setSelectedSessionToInspect] = useState<RecordedSession | null>(null);
   const [inspectionTab, setInspectionTab] = useState<'transcripts' | 'whispers' | 'remote_inputs'>('transcripts');
+
+  // User & Credential Provisioning state
+  const [newUserRole, setNewUserRole] = useState<UserRole>('user');
+  const [newLoginId, setNewLoginId] = useState('');
+  const [newDisplayName, setNewDisplayName] = useState('');
+  const [newUserPassword, setNewUserPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(true);
+  const [accountError, setAccountError] = useState<string | null>(null);
+  const [issuedCredential, setIssuedCredential] = useState<IssuedCredential | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [roleFilter, setRoleFilter] = useState<'all' | UserRole>('all');
+  const [resettingAccountId, setResettingAccountId] = useState<string | null>(null);
+  const [resetPasswordValue, setResetPasswordValue] = useState('');
+  const [submittingAccount, setSubmittingAccount] = useState(false);
+
+  const generateRandomPassword = () => {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+    const symbols = '@#$!';
+    let pass = '';
+    for (let i = 0; i < 6; i++) {
+      pass += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    pass += symbols.charAt(Math.floor(Math.random() * symbols.length));
+    pass += Math.floor(10 + Math.random() * 89).toString();
+    setNewUserPassword(pass);
+    setShowNewPassword(true);
+  };
+
+  const handleCreateAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAccountError(null);
+    setSubmittingAccount(true);
+    try {
+      const created = await createManagedAccount({
+        loginId: newLoginId,
+        password: newUserPassword,
+        displayName: newDisplayName || newLoginId,
+        role: newUserRole
+      });
+      setIssuedCredential(created);
+      setNewLoginId('');
+      setNewDisplayName('');
+      setNewUserPassword('');
+      logAdminAction(
+        'User Credentials Issued',
+        `Admin created ${created.role.toUpperCase()} account with Login ID "${created.loginId}"`,
+        'security'
+      );
+    } catch (err: unknown) {
+      setAccountError(err instanceof Error ? err.message : 'Unable to create user account.');
+    } finally {
+      setSubmittingAccount(false);
+    }
+  };
+
+  const copyCredentials = (cred: IssuedCredential) => {
+    const roleLabel =
+      cred.role === 'admin' ? 'Administrator' : cred.role === 'company_member' ? 'Company Member' : 'Normal User';
+    const text = `OmniAssist Login Credentials (${roleLabel})\nURL: ${window.location.origin}\nUser ID: ${cred.loginId}\nPassword: ${cred.password}`;
+    navigator.clipboard?.writeText(text).catch(() => {});
+    setCopiedId(cred.id);
+    setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const handlePasswordResetSubmit = async (acc: ManagedAccount) => {
+    setAccountError(null);
+    try {
+      const updatedCred = await updateManagedAccountPassword(acc.id, resetPasswordValue);
+      setIssuedCredential(updatedCred);
+      logAdminAction('Password Reset', `Admin updated password for User ID "${acc.loginId}"`, 'security');
+      setResettingAccountId(null);
+      setResetPasswordValue('');
+    } catch (err: unknown) {
+      setAccountError(err instanceof Error ? err.message : 'Unable to reset password.');
+    }
+  };
+
+  const handleToggleAccountStatus = async (acc: ManagedAccount) => {
+    setAccountError(null);
+    try {
+      await toggleManagedAccountStatus(acc.id);
+      logAdminAction(
+        'Account Status Changed',
+        `Admin ${acc.status === 'active' ? 'suspended' : 'reactivated'} User ID "${acc.loginId}"`,
+        'security'
+      );
+    } catch (err: unknown) {
+      setAccountError(err instanceof Error ? err.message : 'Unable to update status.');
+    }
+  };
+
+  const handleDeleteAccount = async (acc: ManagedAccount) => {
+    setAccountError(null);
+    try {
+      await deleteManagedAccount(acc.id);
+      if (issuedCredential?.id === acc.id) setIssuedCredential(null);
+      logAdminAction('Account Deleted', `Admin removed User ID "${acc.loginId}"`, 'security');
+    } catch (err: unknown) {
+      setAccountError(err instanceof Error ? err.message : 'Unable to delete account.');
+    }
+  };
+
+  const filteredAccounts = managedAccounts.filter((acc) => {
+    if (roleFilter === 'all') return true;
+    return acc.role === roleFilter;
+  });
 
   const handleAddKeyword = (e: React.FormEvent) => {
     e.preventDefault();
@@ -104,10 +226,18 @@ export const AdminView: React.FC = () => {
             <Shield className="w-6 h-6" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-lg font-bold text-white">Administrator Authority & Compliance Vault</h1>
               <span className="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-mono">
                 ROOT PRIVILEGES
+              </span>
+              <span className={`px-2 py-0.5 rounded-full text-[11px] font-mono border flex items-center gap-1 ${
+                wsConnected
+                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                  : 'bg-slate-800 text-slate-400 border-slate-700'
+              }`}>
+                <Wifi className="w-3 h-3" />
+                <span>{onlineUsers.length} PC{onlineUsers.length === 1 ? '' : 's'} Connected</span>
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
@@ -236,6 +366,389 @@ export const AdminView: React.FC = () => {
           </div>
           <div className="text-[11px] text-slate-500">
             Excluded from Zoom / Meet / AnyDesk
+          </div>
+        </div>
+      </div>
+
+      {/* ======================================================== */}
+      {/* SECTION 0: USER & CREDENTIAL PROVISIONING (RBAC ACCOUNTS)*/}
+      {/* ======================================================== */}
+      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-center justify-center text-blue-400">
+              <UserPlus className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-100">
+                  User ID &amp; Password Provisioning Center
+                </h2>
+                <span className="px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30 text-[10px] font-mono">
+                  {managedAccounts.length} ACCOUNTS
+                </span>
+              </div>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Create and issue Login IDs and Passwords for Normal Users, Company Members, and additional Administrators.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 text-xs">
+            {(['all', 'user', 'company_member', 'admin'] as const).map((rf) => (
+              <button
+                key={rf}
+                onClick={() => setRoleFilter(rf)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-medium transition ${
+                  roleFilter === rf
+                    ? 'bg-blue-600 text-white'
+                    : 'bg-slate-800 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {rf === 'all'
+                  ? 'All'
+                  : rf === 'user'
+                  ? 'Normal Users'
+                  : rf === 'company_member'
+                  ? 'Company Members'
+                  : 'Admins'}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+          {/* Left: Create New Account Form (5 cols) */}
+          <form
+            onSubmit={handleCreateAccount}
+            className="xl:col-span-5 bg-slate-950/90 border border-slate-800 rounded-xl p-4 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-200 flex items-center gap-1.5">
+                <KeyRound className="w-3.5 h-3.5 text-amber-400" />
+                Create New Login Credentials
+              </span>
+              <button
+                type="button"
+                onClick={generateRandomPassword}
+                className="text-[11px] px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 transition"
+              >
+                Auto-Generate Password
+              </button>
+            </div>
+
+            {/* Account Type Selector */}
+            <div>
+              <label className="block text-[11px] font-medium text-slate-400 mb-1.5">
+                Select Account Role
+              </label>
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setNewUserRole('user')}
+                  className={`p-2 rounded-xl border text-left flex flex-col gap-1 transition ${
+                    newUserRole === 'user'
+                      ? 'border-emerald-500 bg-emerald-500/15 text-emerald-200'
+                      : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700'
+                  }`}
+                >
+                  <Eye className="w-3.5 h-3.5 text-emerald-400" />
+                  <span className="text-[11px] font-semibold leading-tight">Normal User</span>
+                  <span className="text-[9px] text-slate-400">HUD Presenter</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setNewUserRole('company_member')}
+                  className={`p-2 rounded-xl border text-left flex flex-col gap-1 transition ${
+                    newUserRole === 'company_member'
+                      ? 'border-blue-500 bg-blue-500/15 text-blue-200'
+                      : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700'
+                  }`}
+                >
+                  <UserCheck className="w-3.5 h-3.5 text-blue-400" />
+                  <span className="text-[11px] font-semibold leading-tight">Company Member</span>
+                  <span className="text-[9px] text-slate-400">Supervisor Coach</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setNewUserRole('admin')}
+                  className={`p-2 rounded-xl border text-left flex flex-col gap-1 transition ${
+                    newUserRole === 'admin'
+                      ? 'border-amber-500 bg-amber-500/15 text-amber-200'
+                      : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-700'
+                  }`}
+                >
+                  <Shield className="w-3.5 h-3.5 text-amber-400" />
+                  <span className="text-[11px] font-semibold leading-tight">Admin</span>
+                  <span className="text-[9px] text-slate-400">Full Control</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                  User ID (for Login)
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newLoginId}
+                  onChange={(e) => setNewLoginId(e.target.value)}
+                  placeholder={
+                    newUserRole === 'admin'
+                      ? 'e.g. Admin2'
+                      : newUserRole === 'company_member'
+                      ? 'e.g. member01'
+                      : 'e.g. user01'
+                  }
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                  Display Name
+                </label>
+                <input
+                  type="text"
+                  value={newDisplayName}
+                  onChange={(e) => setNewDisplayName(e.target.value)}
+                  placeholder="e.g. John Doe"
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-medium text-slate-400 mb-1">
+                Assign Password
+              </label>
+              <div className="relative">
+                <input
+                  type={showNewPassword ? 'text' : 'password'}
+                  required
+                  value={newUserPassword}
+                  onChange={(e) => setNewUserPassword(e.target.value)}
+                  placeholder="Enter password (min 4 chars)"
+                  className="w-full bg-slate-900 border border-slate-700 rounded-lg pl-3 pr-9 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 font-mono"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPassword(!showNewPassword)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+                  title={showNewPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showNewPassword ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                </button>
+              </div>
+            </div>
+
+            {accountError && (
+              <div className="p-2.5 rounded-lg bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs">
+                {accountError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={submittingAccount}
+              className="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-lg shadow-blue-900/30 transition"
+            >
+              <Plus className="w-4 h-4" />
+              <span>
+                {submittingAccount ? 'Creating...' : `Create ${
+                  newUserRole === 'admin'
+                    ? 'Admin'
+                    : newUserRole === 'company_member'
+                    ? 'Company Member'
+                    : 'Normal User'
+                } ID & Password`}
+              </span>
+            </button>
+
+            {/* Shareable Newly Created Credential Banner */}
+            {issuedCredential && (
+              <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-emerald-300 flex items-center gap-1.5">
+                    <CheckCircle className="w-3.5 h-3.5" />
+                    Credentials Created — Ready to Give User
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => copyCredentials(issuedCredential)}
+                    className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-semibold flex items-center gap-1 transition"
+                  >
+                    {copiedId === issuedCredential.id ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                    <span>{copiedId === issuedCredential.id ? 'Copied!' : 'Copy Credentials'}</span>
+                  </button>
+                </div>
+                <div className="grid grid-cols-3 gap-2 text-[11px] font-mono bg-slate-950/90 p-2 rounded-lg border border-slate-800">
+                  <div>
+                    <span className="text-[9px] text-slate-500 block font-sans">Role</span>
+                    <span className="text-emerald-300">{issuedCredential.role}</span>
+                  </div>
+                  <div>
+                    <span className="text-[9px] text-slate-500 block font-sans">User ID</span>
+                    <span className="text-white font-semibold select-all">{issuedCredential.loginId}</span>
+                  </div>
+                  <div>
+                    <span className="text-[9px] text-slate-500 block font-sans">Password</span>
+                    <span className="text-white font-semibold select-all">{issuedCredential.password}</span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </form>
+
+          {/* Right: Provisioned Accounts Directory Table (7 cols) */}
+          <div className="xl:col-span-7 overflow-x-auto rounded-xl border border-slate-800 bg-slate-950/60">
+            <table className="w-full text-left text-xs text-slate-300">
+              <thead className="bg-slate-950 text-slate-400 uppercase text-[10px] font-mono border-b border-slate-800">
+                <tr>
+                  <th className="px-3.5 py-2.5">User ID &amp; Name</th>
+                  <th className="px-3.5 py-2.5">Role</th>
+                  <th className="px-3.5 py-2.5">Password</th>
+                  <th className="px-3.5 py-2.5">Status</th>
+                  <th className="px-3.5 py-2.5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/80">
+                {filteredAccounts.map((acc) => {
+                  const isSelf = acc.id === userProfile?.uid;
+                  const isOnline = onlineUsers.some((u) => u.loginId.toLowerCase() === acc.loginId.toLowerCase());
+                  return (
+                    <tr key={acc.id} className="hover:bg-slate-800/40 transition">
+                      <td className="px-3.5 py-2.5">
+                        <div className="flex items-center gap-1.5 font-mono font-semibold text-white">
+                          <span>{acc.loginId}</span>
+                          {acc.isRootAdmin && (
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 font-sans">
+                              Root Admin
+                            </span>
+                          )}
+                          {isSelf && (
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 font-sans">
+                              You
+                            </span>
+                          )}
+                          {isOnline && (
+                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-sans">
+                              Online
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[11px] text-slate-400">{acc.displayName}</div>
+                      </td>
+                      <td className="px-3.5 py-2.5">
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wider border ${
+                            acc.role === 'admin'
+                              ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                              : acc.role === 'company_member'
+                              ? 'bg-blue-500/15 text-blue-300 border-blue-500/30'
+                              : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                          }`}
+                        >
+                          {acc.role === 'admin'
+                            ? 'Admin'
+                            : acc.role === 'company_member'
+                            ? 'Company Member'
+                            : 'Normal User'}
+                        </span>
+                      </td>
+                      <td className="px-3.5 py-2.5">
+                        {resettingAccountId === acc.id ? (
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="text"
+                              value={resetPasswordValue}
+                              onChange={(e) => setResetPasswordValue(e.target.value)}
+                              placeholder="New pass"
+                              className="w-24 bg-slate-900 border border-blue-500 rounded px-1.5 py-0.5 text-[11px] font-mono text-white"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => handlePasswordResetSubmit(acc)}
+                              className="p-1 rounded bg-emerald-600 text-white hover:bg-emerald-500"
+                              title="Save new password"
+                            >
+                              <Check className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setResettingAccountId(null);
+                                setResetPasswordValue('');
+                              }}
+                              className="p-1 rounded bg-slate-800 text-slate-300 hover:bg-slate-700"
+                              title="Cancel"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-1.5 font-mono text-[11px] text-slate-400">
+                            <Lock className="w-3 h-3 text-emerald-400" />
+                            <span>Hashed (scrypt)</span>
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-3.5 py-2.5">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-medium ${
+                            acc.status === 'active'
+                              ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                              : 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+                          }`}
+                        >
+                          {acc.status === 'active' ? 'Active' : 'Suspended'}
+                        </span>
+                      </td>
+                      <td className="px-3.5 py-2.5 text-right">
+                        <div className="flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setResettingAccountId(acc.id);
+                              setResetPasswordValue('');
+                            }}
+                            className="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] flex items-center gap-1 transition"
+                            title="Reset & Issue New Password"
+                          >
+                            <KeyRound className="w-3 h-3 text-amber-400" />
+                            <span>Reset</span>
+                          </button>
+                          {!acc.isRootAdmin && !isSelf && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleToggleAccountStatus(acc)}
+                                className="p-1.5 rounded-lg bg-slate-800 hover:bg-amber-900/40 text-slate-300 hover:text-amber-300 border border-slate-700 transition"
+                                title={acc.status === 'active' ? 'Suspend Account' : 'Reactivate Account'}
+                              >
+                                <Ban className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteAccount(acc)}
+                                className="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-900/40 text-slate-400 hover:text-rose-300 border border-slate-700 transition"
+                                title="Delete Account"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
         </div>
       </div>

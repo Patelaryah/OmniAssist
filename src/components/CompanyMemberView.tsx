@@ -1,29 +1,25 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { GeminiChatbotPanel } from './GeminiChatbotPanel';
 import {
   Send,
   Tv,
   Mic,
   MessageSquare,
-  AlertCircle,
   Sparkles,
-  Zap,
   Volume2,
-  CheckCheck,
   ShieldCheck,
   Share2,
-  Maximize2,
   Keyboard,
   Lock,
-  Unlock,
   Clock,
   Check,
-  Radio,
   MousePointer,
   MousePointerClick,
   Command,
-  CornerDownLeft,
-  RotateCcw
+  Bot,
+  History,
+  Wifi
 } from 'lucide-react';
 
 export const CompanyMemberView: React.FC = () => {
@@ -31,9 +27,12 @@ export const CompanyMemberView: React.FC = () => {
     activeSession,
     isScreenSharing,
     screenStream,
+    remoteScreenFrame,
+    remoteScreenSender,
+    onlineUsers,
+    wsConnected,
     startRealScreenShare,
     stopScreenShare,
-    isVoiceCaptureActive,
     transcripts,
     whispers,
     sendWhisper,
@@ -43,9 +42,9 @@ export const CompanyMemberView: React.FC = () => {
     remoteInputs,
     isRecordingSession,
     recordingDurationSec,
+    recordedSessions,
     isRemoteMouseEnabled,
     toggleRemoteMouse,
-    remoteCursorPos,
     lastRemoteAction,
     sendRemoteMouseMove,
     sendRemoteMouseClick,
@@ -54,15 +53,17 @@ export const CompanyMemberView: React.FC = () => {
   } = useWorkspace();
 
   const [activeTab, setActiveTab] = useState<'whisper' | 'remote_input'>('whisper');
+  const [rightPanelTab, setRightPanelTab] = useState<'voice_feed' | 'gemini_chat'>('voice_feed');
   const [remoteText, setRemoteText] = useState('');
   const [remoteTarget, setRemoteTarget] = useState('Active Foreground Window');
   const [remoteSuccessToast, setRemoteSuccessToast] = useState<string | null>(null);
 
   const [whisperText, setWhisperText] = useState('');
-  const [priority, setPriority] = useState<'normal' | 'urgent' | 'highlight'>('normal');
   const [searchQuery, setSearchQuery] = useState('');
   const [isHoveringScreen, setIsHoveringScreen] = useState(false);
   const [hoverCoords, setHoverCoords] = useState<{ x: number; y: number }>({ x: 50, y: 50 });
+  const [showDirectTypeBar, setShowDirectTypeBar] = useState(true);
+  const [directTypeText, setDirectTypeText] = useState('');
 
   const transcriptEndRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -83,17 +84,17 @@ export const CompanyMemberView: React.FC = () => {
   const handleSend = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!whisperText.trim()) return;
-    sendWhisper(whisperText, priority);
+    sendWhisper(whisperText, 'normal');
     setWhisperText('');
   };
 
   const quickPrompts = [
-    { label: 'Drive Security Battlecard', text: 'Refer to the SOC2 & GDPR Security Whitepaper saved in our Google Drive collateral folder.', priority: 'highlight' as const },
-    { label: 'Highlight SOC2 & KMS', text: 'Highlight our SOC2 Type II compliance and bring-your-own-key KMS integration.', priority: 'urgent' as const },
-    { label: 'Offer 15% Annual Discount', text: 'Mention we can offer 15% off for multi-year enterprise contracts approved this quarter.', priority: 'highlight' as const },
-    { label: 'Clarify EU Data Residency', text: 'Confirm data never leaves the Frankfurt/Dublin AWS availability zones.', priority: 'normal' as const },
-    { label: 'Ask About Decision Timeline', text: 'Ask who the key stakeholders are for final procurement sign-off by Friday.', priority: 'normal' as const },
-    { label: 'Pause & Summarize', text: 'Pause here and summarize their 3 main requirements before demoing next slide.', priority: 'highlight' as const },
+    { label: 'Drive Security Battlecard', text: 'Refer to the SOC2 & GDPR Security Whitepaper saved in our Google Drive collateral folder.' },
+    { label: 'Highlight SOC2 & KMS', text: 'Highlight our SOC2 Type II compliance and bring-your-own-key KMS integration.' },
+    { label: 'Offer 15% Annual Discount', text: 'Mention we can offer 15% off for multi-year enterprise contracts approved this quarter.' },
+    { label: 'Clarify EU Data Residency', text: 'Confirm data never leaves the Frankfurt/Dublin AWS availability zones.' },
+    { label: 'Ask About Decision Timeline', text: 'Ask who the key stakeholders are for final procurement sign-off by Friday.' },
+    { label: 'Pause & Summarize', text: 'Pause here and summarize their 3 main requirements before demoing next slide.' },
   ];
 
   const formatDuration = (sec: number) => {
@@ -109,6 +110,52 @@ export const CompanyMemberView: React.FC = () => {
     setRemoteSuccessToast(`Typed: "${remoteText.slice(0, 32)}${remoteText.length > 32 ? '...' : ''}" directly into user PC`);
     setRemoteText('');
     setTimeout(() => setRemoteSuccessToast(null), 3500);
+  };
+
+  const handleDirectTypeSubmit = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!directTypeText.trim()) return;
+    sendRemoteInput(directTypeText.trim(), 'type_text', 'Active Application');
+    setRemoteSuccessToast(`Typed: "${directTypeText.slice(0, 32)}${directTypeText.length > 32 ? '...' : ''}" directly into user PC`);
+    setDirectTypeText('');
+    setTimeout(() => setRemoteSuccessToast(null), 3500);
+  };
+
+  const handleScreenKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (!isRemoteMouseEnabled && !showDirectTypeBar) return;
+    if ((e.target as HTMLElement).tagName === 'INPUT' || (e.target as HTMLElement).tagName === 'TEXTAREA') return;
+
+    if (e.ctrlKey || e.metaKey) {
+      const key = e.key.toUpperCase();
+      if (['C', 'V', 'A', 'Z', 'S', 'X'].includes(key)) {
+        e.preventDefault();
+        sendRemoteHotkey(`Ctrl+${key}`);
+        setRemoteSuccessToast(`Executed remote hotkey: Ctrl+${key}`);
+        setTimeout(() => setRemoteSuccessToast(null), 1500);
+        return;
+      }
+    }
+
+    if (e.key === 'Backspace' || e.key === 'Enter' || e.key === 'Tab' || e.key === 'Escape' || e.key === 'Delete' || e.key.startsWith('Arrow')) {
+      e.preventDefault();
+      let action = e.key;
+      if (e.key === 'Backspace') action = '\b';
+      else if (e.key === 'Enter') action = '\r\n';
+      else if (e.key === 'Tab') action = '\t';
+      else if (e.key.startsWith('Arrow')) action = e.key.replace('Arrow', '');
+
+      sendRemoteInput(action, 'type_text', 'Active Application');
+      setRemoteSuccessToast(`Executed remote key: ${e.key}`);
+      setTimeout(() => setRemoteSuccessToast(null), 1500);
+      return;
+    }
+
+    if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      e.preventDefault();
+      sendRemoteInput(e.key, 'type_text', 'Active Application');
+      setRemoteSuccessToast(`Typed: "${e.key}" directly into user PC`);
+      setTimeout(() => setRemoteSuccessToast(null), 1500);
+    }
   };
 
   // Screen mouse movement handler
@@ -163,6 +210,14 @@ export const CompanyMemberView: React.FC = () => {
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
             <span>Supervisor Relay: Connected as <strong>{activeSession.assignedMember}</strong></span>
           </div>
+          <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono border flex items-center gap-1 ${
+            wsConnected
+              ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
+              : 'bg-slate-800 text-slate-400 border-slate-700'
+          }`}>
+            <Wifi className="w-3 h-3" />
+            <span>{onlineUsers.length} PC{onlineUsers.length === 1 ? '' : 's'} Live</span>
+          </span>
         </div>
 
         <div className="flex items-center gap-2">
@@ -219,7 +274,7 @@ export const CompanyMemberView: React.FC = () => {
               )}
             </div>
 
-            {/* PRIMARY ENABLE/DISABLE MOUSE BUTTON */}
+            {/* REMOTE CONTROL TOOLBAR: Mouse AND Type into User PC side-by-side */}
             <div className="flex items-center gap-2">
               <button
                 onClick={toggleRemoteMouse}
@@ -235,7 +290,7 @@ export const CompanyMemberView: React.FC = () => {
               >
                 <MousePointer className={`w-3.5 h-3.5 ${isRemoteMouseEnabled ? 'text-white animate-bounce' : 'text-slate-400'}`} />
                 <span>
-                  {isRemoteMouseEnabled ? '🖱️ Remote Mouse: ENABLED' : '🖱️ Enable Remote Mouse'}
+                  {isRemoteMouseEnabled ? '🖱️ Remote Mouse: ON' : '🖱️ Enable Remote Mouse'}
                 </span>
                 <span className={`px-1.5 py-0.2 rounded text-[9px] uppercase font-mono ${
                   isRemoteMouseEnabled ? 'bg-black/30 text-white' : 'bg-slate-900 text-slate-400'
@@ -243,8 +298,49 @@ export const CompanyMemberView: React.FC = () => {
                   {isRemoteMouseEnabled ? 'ON' : 'OFF'}
                 </span>
               </button>
+
+              <button
+                onClick={() => setShowDirectTypeBar(prev => !prev)}
+                disabled={!isRemoteInputAllowed}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-2 transition shadow-lg active:scale-95 ${
+                  !isRemoteInputAllowed
+                    ? 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed opacity-60'
+                    : showDirectTypeBar
+                    ? 'bg-purple-600 hover:bg-purple-500 text-white ring-2 ring-purple-400/50 shadow-purple-950/50'
+                    : 'bg-purple-950/60 hover:bg-purple-900/80 text-purple-200 border border-purple-700/60'
+                }`}
+                title="Open direct typing bar to inject keystrokes into whichever program is open on User's PC"
+              >
+                <Keyboard className="w-3.5 h-3.5 text-purple-300" />
+                <span>⌨️ Type into User PC</span>
+              </button>
             </div>
           </div>
+
+          {/* Direct Remote Type Bar (Right under screen mirror header) */}
+          {showDirectTypeBar && (
+            <div className="mb-2 p-2 rounded-xl bg-purple-950/60 border border-purple-500/40 shadow-inner flex flex-wrap items-center gap-2 animate-fade-in">
+              <div className="flex items-center gap-1.5 text-purple-300 font-semibold text-xs whitespace-nowrap pl-1">
+                <Keyboard className="w-4 h-4 text-purple-400" />
+                <span>Direct Write into PC:</span>
+              </div>
+              <form onSubmit={handleDirectTypeSubmit} className="flex-1 flex items-center gap-2 min-w-[240px]">
+                <input
+                  type="text"
+                  value={directTypeText}
+                  onChange={(e) => setDirectTypeText(e.target.value)}
+                  placeholder="Type text, code, or URL and press Enter to instantly type into user's PC..."
+                  className="flex-1 bg-slate-950 border border-purple-500/50 rounded-lg px-3 py-1.5 text-xs text-white placeholder-purple-400/50 focus:outline-none focus:border-purple-300"
+                />
+                <button
+                  type="submit"
+                  className="px-3.5 py-1.5 bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs rounded-lg transition active:scale-95 shadow-md shadow-purple-900/40"
+                >
+                  Inject ↵
+                </button>
+              </form>
+            </div>
+          )}
 
           {/* Mouse Status Banner */}
           <div className={`mb-2 px-3 py-1.5 rounded-lg text-xs flex items-center justify-between border transition ${
@@ -256,11 +352,11 @@ export const CompanyMemberView: React.FC = () => {
               <span className={`w-2 h-2 rounded-full ${isRemoteMouseEnabled ? 'bg-emerald-400 animate-ping' : 'bg-slate-600'}`} />
               <span className="text-[11px]">
                 {isRemoteMouseEnabled
-                  ? <strong>Remote Mouse Control Active:</strong>
+                  ? <strong>Remote PC Control Active:</strong>
                   : <strong>View Only Mode:</strong>}{' '}
                 {isRemoteMouseEnabled
-                  ? 'Moving cursor over the screen mirror moves the user hardware mouse. Clicking clicks on their PC.'
-                  : 'Mouse movement is disabled. Click the "Enable Remote Mouse" button above to take control of user PC.'}
+                  ? 'Moving mouse moves user cursor. Clicking clicks. You can also type directly through the screen mirror!'
+                  : 'Mouse movement is disabled. Click "Enable Remote Mouse" above to take control of user PC.'}
               </span>
             </div>
             {isRemoteMouseEnabled && (
@@ -270,16 +366,18 @@ export const CompanyMemberView: React.FC = () => {
             )}
           </div>
 
-          {/* Screen Canvas Container */}
+          {/* Screen Canvas Container with Interactive Keyboard and Mouse */}
           <div
             ref={screenContainerRef}
+            tabIndex={0}
+            onKeyDown={handleScreenKeyDown}
             onMouseMove={handleScreenMouseMove}
             onMouseEnter={() => setIsHoveringScreen(true)}
             onMouseLeave={() => setIsHoveringScreen(false)}
             onClick={handleScreenClick}
             onContextMenu={handleScreenContextMenu}
             onWheel={handleScreenWheel}
-            className={`relative flex-1 rounded-xl bg-slate-900 border shadow-2xl overflow-hidden min-h-[360px] flex flex-col select-none transition ${
+            className={`relative flex-1 rounded-xl bg-slate-900 border shadow-2xl overflow-hidden min-h-[360px] flex flex-col select-none outline-none transition ${
               isRemoteMouseEnabled
                 ? 'cursor-crosshair border-emerald-500/50 ring-1 ring-emerald-500/30'
                 : 'border-slate-800 cursor-default'
@@ -293,6 +391,20 @@ export const CompanyMemberView: React.FC = () => {
                 muted
                 className="w-full h-full object-contain bg-black"
               />
+            ) : remoteScreenFrame ? (
+              <div className="relative w-full h-full bg-black flex items-center justify-center">
+                <img
+                  src={remoteScreenFrame}
+                  alt="Remote Presenter Screen"
+                  className="w-full h-full object-contain select-none pointer-events-none"
+                />
+                {remoteScreenSender && (
+                  <div className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-slate-950/85 border border-emerald-500/40 text-[11px] text-emerald-300 font-mono flex items-center gap-1.5 shadow-lg">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                    <span>Live PC Screen: {remoteScreenSender}</span>
+                  </div>
+                )}
+              </div>
             ) : isScreenSharing ? (
               /* High-fidelity virtual meeting screen simulation */
               <div className="w-full h-full bg-slate-900 flex flex-col">
@@ -504,66 +616,147 @@ export const CompanyMemberView: React.FC = () => {
               <span className="text-emerald-400">Hardware Input Relay: 0ms lag</span>
             </div>
           </div>
+
+          {/* Past Session History Simple List View */}
+          <div className="mt-3 bg-slate-900 border border-slate-800 rounded-xl p-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-200">
+                <History className="w-3.5 h-3.5 text-blue-400" />
+                <span>Past Session History</span>
+              </div>
+              <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
+                {recordedSessions.length} Sessions
+              </span>
+            </div>
+
+            {recordedSessions.length === 0 ? (
+              <div className="p-3 rounded-lg bg-slate-950/60 border border-slate-800 text-center text-xs text-slate-500">
+                No past session records yet.
+              </div>
+            ) : (
+              <ul className="divide-y divide-slate-800/80 rounded-lg border border-slate-800 bg-slate-950/60 max-h-48 overflow-y-auto">
+                {recordedSessions.map((session) => (
+                  <li key={session.id} className="px-3 py-2.5 hover:bg-slate-800/40 transition text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-slate-100 truncate max-w-[360px]">
+                        {session.sessionTitle}
+                      </span>
+                      <div className="flex items-center gap-2 text-[11px] font-mono text-cyan-300">
+                        <Clock className="w-3 h-3 text-cyan-400" />
+                        <span>{session.recordedAt}</span>
+                      </div>
+                    </div>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-400">
+                      <span className="font-mono text-slate-500">ID: {session.id}</span>
+                      <span>•</span>
+                      <span>{session.meetingPlatform}</span>
+                      <span>•</span>
+                      <span className="text-slate-300">Duration: {session.duration}</span>
+                      <span>•</span>
+                      <span>User: {session.userName}</span>
+                      <span>•</span>
+                      <span>Supervisor: {session.supervisorName}</span>
+                      <span>•</span>
+                      <span className="text-slate-500 font-mono">
+                        {session.transcripts.length} transcripts / {session.whispers.length} whispers / {session.fileSize}
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
 
-        {/* Right: Audio Transcript & Whisper Coaching Console (5 cols) */}
+        {/* Right: Audio Transcript, Gemini Co-Pilot & Whisper Coaching Console (5 cols) */}
         <div className="lg:col-span-5 flex flex-col bg-slate-900/50 overflow-hidden">
-          {/* Section 1: Real-Time Audio Capture from Meet / Zoom */}
-          <div className="flex-1 flex flex-col border-b border-slate-800 overflow-hidden min-h-[220px]">
-            {/* Header */}
-            <div className="bg-slate-900 px-4 py-2.5 border-b border-slate-800 flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-2">
-                <Volume2 className="w-4 h-4 text-cyan-400" />
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-200">
-                  Meeting Voice Feed (Meet / Zoom)
-                </h3>
+          {/* Section 1: Real-Time Audio Capture OR Gemini Co-Pilot Chat */}
+          <div className="flex-1 flex flex-col border-b border-slate-800 overflow-hidden min-h-[240px]">
+            {/* Header Tabs */}
+            <div className="bg-slate-900 px-3 py-2 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setRightPanelTab('voice_feed')}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+                    rightPanelTab === 'voice_feed'
+                      ? 'bg-cyan-600/25 text-cyan-200 border border-cyan-500/40'
+                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+                  }`}
+                >
+                  <Volume2 className="w-3.5 h-3.5 text-cyan-400" />
+                  <span>Voice Feed</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRightPanelTab('gemini_chat')}
+                  className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition ${
+                    rightPanelTab === 'gemini_chat'
+                      ? 'bg-indigo-600/30 text-indigo-200 border border-indigo-500/40'
+                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800'
+                  }`}
+                >
+                  <Bot className="w-3.5 h-3.5 text-indigo-400" />
+                  <span>Gemini Co-Pilot</span>
+                </button>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] bg-cyan-500/10 text-cyan-300 px-2 py-0.5 rounded border border-cyan-500/20 font-mono">
-                  AUTO-TRANSCRIBING
-                </span>
-                <input
-                  type="text"
-                  placeholder="Filter speech..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="bg-slate-950 border border-slate-800 rounded px-2 py-0.5 text-[11px] text-slate-200 w-24 sm:w-28 focus:outline-none focus:border-cyan-500"
-                />
-              </div>
+
+              {rightPanelTab === 'voice_feed' && (
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] bg-cyan-500/10 text-cyan-300 px-2 py-0.5 rounded border border-cyan-500/20 font-mono">
+                    AUTO-TRANSCRIBING
+                  </span>
+                  <input
+                    type="text"
+                    placeholder="Filter speech..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="bg-slate-950 border border-slate-800 rounded px-2 py-0.5 text-[11px] text-slate-200 w-24 sm:w-28 focus:outline-none focus:border-cyan-500"
+                  />
+                </div>
+              )}
             </div>
 
-            {/* Real-time transcripts timeline */}
-            <div className="flex-1 p-3 overflow-y-auto space-y-2.5">
-              {filteredTranscripts.length === 0 ? (
-                <div className="h-full flex flex-col items-center justify-center text-slate-500 text-xs">
-                  <Mic className="w-8 h-8 text-slate-600 mb-1 animate-pulse" />
-                  <span>Listening for conversation on Google Meet...</span>
-                </div>
-              ) : (
-                filteredTranscripts.map((t) => {
-                  const isClient = t.speaker === 'client';
-                  return (
-                    <div
-                      key={t.id}
-                      className={`p-2.5 rounded-xl border text-xs shadow-sm transition ${
-                        isClient
-                          ? 'bg-slate-900/90 border-slate-800 text-slate-200'
-                          : 'bg-blue-950/20 border-blue-900/30 text-blue-200'
-                      }`}
-                    >
-                      <div className="flex items-center justify-between mb-1">
-                        <span className={`font-semibold text-[11px] ${isClient ? 'text-cyan-400' : 'text-blue-400'}`}>
-                          {t.speakerName}
-                        </span>
-                        <span className="text-[10px] font-mono text-slate-500">{t.timestamp}</span>
+            {rightPanelTab === 'voice_feed' ? (
+              /* Real-time transcripts timeline */
+              <div className="flex-1 p-3 overflow-y-auto space-y-2.5">
+                {filteredTranscripts.length === 0 ? (
+                  <div className="h-full flex flex-col items-center justify-center text-slate-500 text-xs">
+                    <Mic className="w-8 h-8 text-slate-600 mb-1 animate-pulse" />
+                    <span>Listening for conversation on Google Meet...</span>
+                  </div>
+                ) : (
+                  filteredTranscripts.map((t) => {
+                    const isClient = t.speaker === 'client';
+                    return (
+                      <div
+                        key={t.id}
+                        className={`p-2.5 rounded-xl border text-xs shadow-sm transition ${
+                          isClient
+                            ? 'bg-slate-900/90 border-slate-800 text-slate-200'
+                            : 'bg-blue-950/20 border-blue-900/30 text-blue-200'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-1">
+                          <span className={`font-semibold text-[11px] ${isClient ? 'text-cyan-400' : 'text-blue-400'}`}>
+                            {t.speakerName}
+                          </span>
+                          <span className="text-[10px] font-mono text-slate-500">{t.timestamp}</span>
+                        </div>
+                        <p className="text-xs leading-relaxed text-slate-200">{t.text}</p>
                       </div>
-                      <p className="text-xs leading-relaxed text-slate-200">{t.text}</p>
-                    </div>
-                  );
-                })
-              )}
-              <div ref={transcriptEndRef} />
-            </div>
+                    );
+                  })
+                )}
+                <div ref={transcriptEndRef} />
+              </div>
+            ) : (
+              <GeminiChatbotPanel
+                activeSession={activeSession}
+                transcripts={transcripts}
+                onSendToHud={(text) => sendWhisper(text, 'normal')}
+              />
+            )}
           </div>
 
           {/* Section 2: Bottom Control Console with Whisper & Remote Input Tabs */}
@@ -627,7 +820,7 @@ export const CompanyMemberView: React.FC = () => {
                     <button
                       key={idx}
                       onClick={() => {
-                        sendWhisper(q.text, q.priority);
+                        sendWhisper(q.text, 'normal');
                       }}
                       className="text-[11px] px-2 py-1 rounded bg-slate-800 hover:bg-blue-600/30 hover:border-blue-500/40 border border-slate-700 text-slate-300 transition flex items-center gap-1 text-left"
                       title={q.text}
@@ -638,22 +831,31 @@ export const CompanyMemberView: React.FC = () => {
                   ))}
                 </div>
 
-                {/* Message input */}
-                <form onSubmit={handleSend} className="flex gap-2">
-                  <input
-                    type="text"
-                    value={whisperText}
-                    onChange={(e) => setWhisperText(e.target.value)}
-                    placeholder="Type real-time prompt to display on User's teleprompter HUD..."
-                    className="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition"
-                  />
-                  <button
-                    type="submit"
-                    className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-medium text-xs flex items-center gap-1.5 shadow-md shadow-blue-500/20 transition active:scale-95"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>Send</span>
-                  </button>
+                {/* Message input chat form */}
+                <form onSubmit={handleSend} className="space-y-2">
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={whisperText}
+                      onChange={(e) => setWhisperText(e.target.value)}
+                      placeholder="Type coaching prompt to beam directly into User's invisible HUD..."
+                      className="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition"
+                    />
+                    <button
+                      type="submit"
+                      className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg font-bold text-xs flex items-center gap-1.5 shadow-md shadow-blue-500/20 transition active:scale-95"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      <span>Beam to HUD ➔</span>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between text-xs pt-0.5">
+                    <span className="text-[10px] text-slate-500">Normal coaching text prompt</span>
+                    <div className="text-[10px] text-slate-500">
+                      Press <strong>Enter</strong> to beam to HUD
+                    </div>
+                  </div>
                 </form>
 
                 {/* History of sent whispers */}

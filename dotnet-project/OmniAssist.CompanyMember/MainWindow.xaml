@@ -66,6 +66,7 @@
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/> <!-- Panel Title -->
+                        <RowDefinition Height="Auto"/> <!-- Direct Remote Type Bar -->
                         <RowDefinition Height="*"/>    <!-- Video / Frame Viewer -->
                         <RowDefinition Height="Auto"/> <!-- Video Footer -->
                     </Grid.RowDefinitions>
@@ -78,22 +79,57 @@
                             </Border>
                         </StackPanel>
 
-                        <!-- Mouse Enable/Disable Toggle Button -->
+                        <!-- Remote Control Toolbar: Mouse AND Type into User PC placed together -->
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right" VerticalAlignment="Center">
                             <Button x:Name="ToggleRemoteMouseButton" Content="🖱️ Enable Remote Mouse" FontWeight="Bold" Background="#334155" Foreground="#F8FAFC" 
-                                    Padding="10,4" BorderThickness="1" BorderBrush="#475569" Cursor="Hand" Click="ToggleRemoteMouse_Click"/>
+                                    Padding="10,4" Margin="0,0,6,0" BorderThickness="1" BorderBrush="#475569" Cursor="Hand" Click="ToggleRemoteMouse_Click"/>
+                            <Button x:Name="ToggleRemoteTypeBarButton" Content="⌨️ Type into User PC" FontWeight="Bold" Background="#7C3AED" Foreground="#FFFFFF" 
+                                    Padding="10,4" BorderThickness="0" Cursor="Hand" Click="ToggleRemoteTypeBar_Click"
+                                    ToolTip="Directly type keystrokes into whichever active program is open on User's PC"/>
                         </StackPanel>
                     </DockPanel>
 
+                    <!-- Direct Remote Keyboard Injection Bar (positioned right with screen mirror) -->
+                    <Border x:Name="RemoteTypeBar" Grid.Row="1" Background="#1E1B4B" BorderBrush="#6366F1" BorderThickness="1" CornerRadius="6" Padding="8,5" Margin="0,0,0,8">
+                        <StackPanel>
+                            <DockPanel Margin="0,0,0,4">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                                    <TextBlock Text="⌨️ Direct Write into PC:" Foreground="#C7D2FE" FontSize="11" FontWeight="Bold"/>
+                                    <TextBlock Text=" (Active App)" Foreground="#A5B4FC" FontSize="9.5" Margin="4,1,0,0"/>
+                                </StackPanel>
+                                <Button Content="Inject ↵" DockPanel.Dock="Right" FontWeight="Bold" Background="#6366F1" Foreground="#FFFFFF" Padding="12,3" BorderThickness="0" Cursor="Hand" Click="DirectRemoteInject_Click"/>
+                                <TextBox x:Name="DirectTypeInputBox" Background="#0F172A" Foreground="#F8FAFC" BorderBrush="#4338CA" BorderThickness="1" Padding="6,3" FontSize="11"
+                                         ToolTip="Type text, code, or URL and press Enter to instantly inject into User's foreground window"
+                                         PreviewKeyDown="DirectTypeInputBox_PreviewKeyDown" Margin="0,0,8,0"/>
+                            </DockPanel>
+
+                            <!-- Quick Remote Desktop Keys -->
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Quick Actions: " Foreground="#818CF8" FontSize="10" VerticalAlignment="Center" Margin="0,0,4,0"/>
+                                <Button Content="Win+R (Run)" Padding="5,1" Margin="0,0,4,0" Background="#312E81" Foreground="#E0E7FF" FontSize="9.5" BorderThickness="0" Cursor="Hand" Click="HotkeyWinR_Click"/>
+                                <Button Content="Win+D (Desktop)" Padding="5,1" Margin="0,0,4,0" Background="#312E81" Foreground="#E0E7FF" FontSize="9.5" BorderThickness="0" Cursor="Hand" Click="HotkeyWinD_Click"/>
+                                <Button Content="Ctrl+C (Copy)" Padding="5,1" Margin="0,0,4,0" Background="#312E81" Foreground="#E0E7FF" FontSize="9.5" BorderThickness="0" Cursor="Hand" Click="HotkeyCtrlC_Click"/>
+                                <Button Content="Ctrl+V (Paste)" Padding="5,1" Margin="0,0,4,0" Background="#312E81" Foreground="#E0E7FF" FontSize="9.5" BorderThickness="0" Cursor="Hand" Click="HotkeyCtrlV_Click"/>
+                                <Button Content="Ctrl+A (Select All)" Padding="5,1" Margin="0,0,4,0" Background="#312E81" Foreground="#E0E7FF" FontSize="9.5" BorderThickness="0" Cursor="Hand" Click="HotkeyCtrlA_Click"/>
+                                <Button Content="Tab" Padding="5,1" Margin="0,0,4,0" Background="#312E81" Foreground="#E0E7FF" FontSize="9.5" BorderThickness="0" Cursor="Hand" Click="HotkeyTab_Click"/>
+                                <Button Content="Esc" Padding="5,1" Margin="0,0,4,0" Background="#312E81" Foreground="#E0E7FF" FontSize="9.5" BorderThickness="0" Cursor="Hand" Click="HotkeyEsc_Click"/>
+                                <Button Content="Enter ↵" Padding="5,1" Background="#312E81" Foreground="#E0E7FF" FontSize="9.5" BorderThickness="0" Cursor="Hand" Click="HotkeyEnter_Click"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
                     <!-- Video Container -->
-                    <Border Grid.Row="1" Background="#020617" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
+                    <Border Grid.Row="2" Background="#020617" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
                         <Grid>
-                            <!-- Live Image Stream with Interactive Mouse Events -->
+                            <!-- Live Image Stream with Interactive Mouse and Keyboard Events -->
                             <Image x:Name="ScreenMirrorImage" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Focusable="True"
                                    MouseMove="ScreenMirrorImage_MouseMove"
                                    MouseLeftButtonDown="ScreenMirrorImage_MouseDown"
                                    MouseRightButtonDown="ScreenMirrorImage_MouseDown"
-                                   MouseWheel="ScreenMirrorImage_MouseWheel"/>
+                                   MouseWheel="ScreenMirrorImage_MouseWheel"
+                                   PreviewKeyDown="ScreenMirrorImage_PreviewKeyDown"
+                                   PreviewTextInput="ScreenMirrorImage_PreviewTextInput"/>
 
                             <!-- Empty Placeholder when no stream -->
                             <StackPanel x:Name="NoStreamPlaceholder" VerticalAlignment="Center" HorizontalAlignment="Center">
@@ -105,7 +141,7 @@
                     </Border>
 
                     <!-- Video Stream Stats -->
-                    <DockPanel Grid.Row="2" Margin="0,8,0,0">
+                    <DockPanel Grid.Row="3" Margin="0,8,0,0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
                             <TextBlock Text="Stream: " Foreground="#64748B" FontSize="11"/>
                             <TextBlock x:Name="StreamStatsText" Text="Active • ~22 KB/frame • 3 FPS" Foreground="#38BDF8" FontSize="11" FontWeight="Medium"/>
@@ -157,54 +193,50 @@
                     </Grid>
                 </Border>
 
-                <!-- Bottom: Whisper Dispatcher -->
-                <Border Grid.Row="2" Background="#0F172A" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="12" Padding="12">
+                <!-- Bottom: Company User Coaching Chat Form -->
+                <Border Grid.Row="2" Background="#0F172A" BorderBrush="#1E293B" BorderThickness="1" CornerRadius="12" Padding="14">
                     <Grid>
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/> <!-- Title -->
+                            <RowDefinition Height="Auto"/> <!-- Title & Form Header -->
                             <RowDefinition Height="Auto"/> <!-- Preset Chips -->
                             <RowDefinition Height="*"/>    <!-- Textbox -->
                             <RowDefinition Height="Auto"/> <!-- Priority & Send -->
                         </Grid.RowDefinitions>
 
-                        <TextBlock Grid.Row="0" Text="💬 Whisper Prompt to Agent HUD" FontWeight="Bold" Foreground="#F1F5F9" FontSize="12" Margin="0,0,0,6"/>
+                        <DockPanel Grid.Row="0" Margin="0,0,0,8">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="💬 User Coaching Chat Form" FontWeight="Bold" Foreground="#F1F5F9" FontSize="12.5"/>
+                                <Border Background="#1E293B" CornerRadius="4" Padding="6,2" Margin="8,0,0,0" VerticalAlignment="Center">
+                                    <TextBlock Text="REAL-TIME TELEPROMPTER" Foreground="#60A5FA" FontSize="9" FontWeight="Bold"/>
+                                </Border>
+                            </StackPanel>
+                            <TextBlock Text="Invisible to Meeting" Foreground="#64748B" FontSize="10" DockPanel.Dock="Right" HorizontalAlignment="Right"/>
+                        </DockPanel>
 
                         <!-- Preset Action Buttons -->
                         <WrapPanel Grid.Row="1" Margin="0,0,0,8">
-                            <Button Content="+ Highlight SOC2" Margin="0,0,4,4" Padding="6,2" Background="#1E293B" Foreground="#93C5FD" BorderThickness="0" Cursor="Hand" Click="PresetSOC2_Click"/>
-                            <Button Content="+ 15% Annual Discount" Margin="0,0,4,4" Padding="6,2" Background="#1E293B" Foreground="#93C5FD" BorderThickness="0" Cursor="Hand" Click="PresetDiscount_Click"/>
-                            <Button Content="+ EU Data Residency" Margin="0,0,4,4" Padding="6,2" Background="#1E293B" Foreground="#93C5FD" BorderThickness="0" Cursor="Hand" Click="PresetEU_Click"/>
-                            <Button Content="+ Ask Timeline" Margin="0,0,4,4" Padding="6,2" Background="#1E293B" Foreground="#93C5FD" BorderThickness="0" Cursor="Hand" Click="PresetTimeline_Click"/>
+                            <Button Content="+ Highlight SOC2" Margin="0,0,4,4" Padding="6,3" Background="#1E293B" Foreground="#93C5FD" BorderThickness="0" Cursor="Hand" Click="PresetSOC2_Click"/>
+                            <Button Content="+ 15% Annual Discount" Margin="0,0,4,4" Padding="6,3" Background="#1E293B" Foreground="#93C5FD" BorderThickness="0" Cursor="Hand" Click="PresetDiscount_Click"/>
+                            <Button Content="+ EU Data Residency" Margin="0,0,4,4" Padding="6,3" Background="#1E293B" Foreground="#93C5FD" BorderThickness="0" Cursor="Hand" Click="PresetEU_Click"/>
+                            <Button Content="+ Ask Timeline" Margin="0,0,4,4" Padding="6,3" Background="#1E293B" Foreground="#93C5FD" BorderThickness="0" Cursor="Hand" Click="PresetTimeline_Click"/>
                         </WrapPanel>
 
-                        <!-- Textbox input -->
-                        <Border Grid.Row="2" Background="#020617" BorderBrush="#334155" BorderThickness="1" CornerRadius="8" Padding="6" Margin="0,0,0,8">
+                        <!-- Textbox input form -->
+                        <Border Grid.Row="2" Background="#020617" BorderBrush="#334155" BorderThickness="1" CornerRadius="8" Padding="8" Margin="0,0,0,10">
                             <TextBox x:Name="WhisperInputBox" Background="Transparent" Foreground="#F8FAFC" BorderThickness="0" 
                                      TextWrapping="Wrap" AcceptsReturn="True" FontSize="12" 
+                                     ToolTip="Enter confidential coaching prompt. Press Enter to beam to User HUD immediately."
                                      PreviewKeyDown="WhisperInputBox_PreviewKeyDown"/>
                         </Border>
 
-                        <!-- Priority Selector + Send Button -->
-                        <Grid Grid.Row="3">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-
-                            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
-                                <RadioButton x:Name="RadioNormal" Content="Normal" Foreground="#94A3B8" IsChecked="True" FontSize="11" Margin="0,0,8,0"/>
-                                <RadioButton x:Name="RadioHighlight" Content="Highlight" Foreground="#FBBF24" FontSize="11" Margin="0,0,8,0"/>
-                                <RadioButton x:Name="RadioUrgent" Content="Urgent" Foreground="#F87171" FontSize="11"/>
-                            </StackPanel>
-
-                            <StackPanel Grid.Column="1" Orientation="Horizontal">
-                                <Button Content="⌨️ Type into User PC" FontWeight="Bold" Background="#7C3AED" Foreground="#FFFFFF" 
-                                        Padding="10,6" Margin="0,0,6,0" BorderThickness="0" Cursor="Hand" Click="RemoteWrite_Click"
-                                        ToolTip="Directly writes text into active window on user's PC via SendKeys"/>
-                                <Button Content="Beam to HUD ➔" FontWeight="Bold" Background="#2563EB" Foreground="#FFFFFF" 
-                                        Padding="14,6" BorderThickness="0" Cursor="Hand" Click="SendWhisper_Click"/>
-                            </StackPanel>
-                        </Grid>
+                        <!-- Send Row (All messages are normal text) -->
+                        <DockPanel Grid.Row="3">
+                            <TextBlock Text="Press Enter to beam prompt to User HUD" Foreground="#64748B" FontSize="11" VerticalAlignment="Center" DockPanel.Dock="Left"/>
+                            <Button Content="Beam to HUD ➔" FontWeight="Bold" Background="#2563EB" Foreground="#FFFFFF" 
+                                    Padding="18,7" BorderThickness="0" Cursor="Hand" Click="SendWhisper_Click"
+                                    HorizontalAlignment="Right" DockPanel.Dock="Right"
+                                    ToolTip="Send as private teleprompter hint onto User's invisible HUD overlay"/>
+                        </DockPanel>
                     </Grid>
                 </Border>
             </Grid>
